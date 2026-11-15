@@ -27,7 +27,16 @@ export default function CheckInPage() {
 
   const inputRef = useRef(null);
   const autoSubmitTimer = useRef(null);
-  const scanLockRef = useRef(false);
+  const scanLockRef = useRef(false);      // camera lock
+  const processingRef = useRef(false);    // ★ synchronous lock for ALL submissions
+
+  // ─── Timer helpers ─────────────────────────────────────────
+  const clearAutoSubmitTimer = () => {
+    if (autoSubmitTimer.current) {
+      clearTimeout(autoSubmitTimer.current);
+      autoSubmitTimer.current = null;
+    }
+  };
 
   // ─── Fetch scan history ────────────────────────────────────
   const fetchScanHistory = async () => {
@@ -50,8 +59,9 @@ export default function CheckInPage() {
     fetchScanHistory();
   }, [campaignId]);
 
-  // ─── Switch mode ──────────────────────────────────────────────
+  // ─── Mode switching ────────────────────────────────────────
   const switchToCamera = () => {
+    clearAutoSubmitTimer();
     setInputMode('camera');
     setScanning(true);
     setCameraError(null);
@@ -60,6 +70,7 @@ export default function CheckInPage() {
   };
 
   const switchToExternal = () => {
+    clearAutoSubmitTimer();
     setInputMode('external');
     setScanning(false);
     setCameraError(null);
@@ -68,54 +79,47 @@ export default function CheckInPage() {
     }, 100);
   };
 
-  // ─── Auto‑process QR from URL parameter ──────────────────────
+  // ─── Auto‑process QR from URL parameter ───────────────────
   useEffect(() => {
     const qrParam = new URLSearchParams(location.search).get('qr');
     if (qrParam) {
       processCheckIn(qrParam);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
-  // ─── Auto‑submit for external scanners ──────────────────────
+  // ─── Auto‑submit fallback for external scanners that don't send Enter ──
   useEffect(() => {
-    if (autoSubmitTimer.current) {
-      clearTimeout(autoSubmitTimer.current);
-      autoSubmitTimer.current = null;
-    }
+    clearAutoSubmitTimer();
 
     if (manualInput.length > 20) {
       autoSubmitTimer.current = setTimeout(() => {
+        autoSubmitTimer.current = null;
         if (manualInput.trim()) {
           processCheckIn(manualInput.trim());
         }
-        autoSubmitTimer.current = null;
       }, 500);
     }
+
+    return () => {
+      clearAutoSubmitTimer();
+    };
   }, [manualInput]);
 
-  useEffect(() => {
-    return () => {
-      if (autoSubmitTimer.current) {
-        clearTimeout(autoSubmitTimer.current);
-      }
-    };
-  }, []);
-
-  // ─── Focus input when external mode is active ──────────────
+  // ─── Focus input when external mode is active ─────────────
   useEffect(() => {
     if (inputMode === 'external' && inputRef.current) {
       inputRef.current.focus();
     }
   }, [inputMode]);
 
-  // ─── Handle QR scan from camera ─────────────────────────────
+  // ─── Camera scan handler ──────────────────────────────────
   const handleScan = (detectedCodes) => {
     if (!detectedCodes || detectedCodes.length === 0) return;
-    if (scanLockRef.current) return;
+    if (scanLockRef.current || processingRef.current) return;
     scanLockRef.current = true;
     setScanning(false);
-    const data = detectedCodes[0].rawValue;
-    processCheckIn(data);
+    processCheckIn(detectedCodes[0].rawValue);
   };
 
   const handleError = (err) => {
@@ -126,9 +130,14 @@ export default function CheckInPage() {
     }
   };
 
-  // ─── Process check‑in ──────────────────────────────────────────
+  // ─── Process check‑in — ONLY place that calls the API ─────
   const processCheckIn = async (qrData) => {
-    if (loading) return;
+    // ★ Synchronous lock (refs are shared across renders, state is not)
+    if (processingRef.current) return;
+    processingRef.current = true;
+
+    // ★ Kill any queued auto-submit so it cannot fire during/after this request
+    clearAutoSubmitTimer();
 
     setLoading(true);
     try {
@@ -136,10 +145,7 @@ export default function CheckInPage() {
       const { recipient } = res.data;
 
       setAttendee(recipient);
-      setResult({
-        success: true,
-        message: `✅ Attendee checked in successfully!`,
-      });
+      setResult({ success: true, message: `✅ Attendee checked in successfully!` });
       showToast('success', 'Checked In', 'Attendee has been admitted.');
       fetchScanHistory();
     } catch (err) {
@@ -150,23 +156,33 @@ export default function CheckInPage() {
     } finally {
       setLoading(false);
       setManualInput('');
+      // Release the lock on the next tick so any trailing Enter/keyup
+      // from the scanner is swallowed instead of starting a second request.
+      setTimeout(() => {
+        processingRef.current = false;
+      }, 200);
     }
   };
 
-  // ─── Manual submit ──────────────────────────────────────────────
+  // ─── Manual submit (scanner Enter key) ────────────────────
   const handleManualSubmit = (e) => {
     e.preventDefault();
     if (!manualInput.trim()) return;
+    // ★ Cancel fallback timer BEFORE submitting
+    clearAutoSubmitTimer();
     processCheckIn(manualInput.trim());
   };
 
-  // ─── Reset for another scan ────────────────────────────────────
+  // ─── Reset ────────────────────────────────────────────────
   const resetScan = () => {
     setResult(null);
     setAttendee(null);
     setManualInput('');
     setCameraError(null);
     scanLockRef.current = false;
+    processingRef.current = false;
+    clearAutoSubmitTimer();
+
     if (inputMode === 'camera') {
       setScanning(true);
     } else {
@@ -175,35 +191,29 @@ export default function CheckInPage() {
         if (inputRef.current) inputRef.current.focus();
       }, 100);
     }
-    if (autoSubmitTimer.current) {
-      clearTimeout(autoSubmitTimer.current);
-      autoSubmitTimer.current = null;
-    }
   };
 
-  // ─── Switch camera front/back ──────────────────────────────────
+  // ─── Camera toggle ────────────────────────────────────────
   const toggleCamera = () => {
-    setFacingMode(prev => prev === 'environment' ? 'user' : 'environment');
+    setFacingMode(prev => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  // ─── Helper to build a list of attendee fields to display (NO phone, NO generic name) ──
-  const getAttendeeFields = (attendee) => {
-    if (!attendee) return [];
+  // ─── Attendee field builder (excludes phone & name) ───────
+  const getAttendeeFields = (att) => {
+    if (!att) return [];
     const fields = [];
     const excludedKeys = [
       '_id', '__v', 'checkedIn', 'checkedInAt', 'status', 'qrUrl', 'qrDataFields',
-      'phone', 'name'   // exclude both phone and name entirely
+      'phone', 'name',
     ];
 
-    // If QR Data Content exists, show those first
-    if (attendee.qrDataFields && attendee.qrDataFields.length > 0) {
-      attendee.qrDataFields.forEach(field => {
+    if (att.qrDataFields && att.qrDataFields.length > 0) {
+      att.qrDataFields.forEach(field => {
         fields.push({ label: field.label, value: field.value });
       });
     }
 
-    // Then show all other fields not excluded and not already displayed
-    Object.entries(attendee).forEach(([key, value]) => {
+    Object.entries(att).forEach(([key, value]) => {
       if (excludedKeys.includes(key)) return;
       if (fields.some(f => f.label === key)) return;
       if (typeof value === 'object' || value === undefined || value === null) return;
@@ -215,10 +225,12 @@ export default function CheckInPage() {
 
   const attendeeFields = getAttendeeFields(attendee);
 
-  // ─── History helpers (no phone displayed) ────────────────────
+  // ─── History helpers ──────────────────────────────────────
   const getHistoryPrimaryText = (scan) => {
     if (scan.qrDataFields && scan.qrDataFields.length > 0) {
-      const nameField = scan.qrDataFields.find(f => f.label.toLowerCase().includes('name')) || scan.qrDataFields[0];
+      const nameField =
+        scan.qrDataFields.find(f => f.label.toLowerCase().includes('name')) ||
+        scan.qrDataFields[0];
       return nameField.value || 'Attendee';
     }
     return 'Attendee';
@@ -241,6 +253,7 @@ export default function CheckInPage() {
       ? 'bg-green-100 text-green-700'
       : 'bg-red-100 text-red-700';
 
+  // ─── Render ───────────────────────────────────────────────
   return (
     <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -273,9 +286,9 @@ export default function CheckInPage() {
           </div>
         </div>
 
-        {/* Main grid: Scanner left, Scan History right (desktop) */}
+        {/* Main grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left: Scanner and result */}
+          {/* Left: Scanner + result */}
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
               {/* Mode selector */}
@@ -347,7 +360,10 @@ export default function CheckInPage() {
                         />
                         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                           <div className="w-3/4 h-3/4 border-2 border-orange-500 rounded-xl opacity-70"></div>
-                          <div className="absolute w-8 h-1 bg-orange-500 animate-pulse rounded-full" style={{ top: '48%' }}></div>
+                          <div
+                            className="absolute w-8 h-1 bg-orange-500 animate-pulse rounded-full"
+                            style={{ top: '48%' }}
+                          ></div>
                         </div>
                       </div>
                     </div>
@@ -378,7 +394,7 @@ export default function CheckInPage() {
                 </>
               )}
 
-              {/* External Scanner mode */}
+              {/* External scanner banner */}
               {inputMode === 'external' && (
                 <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-xl text-center">
                   <p className="text-sm text-green-700">
@@ -388,7 +404,7 @@ export default function CheckInPage() {
                 </div>
               )}
 
-              {/* Result message */}
+              {/* Result */}
               {result && (
                 <div
                   className={`p-4 rounded-xl border ${
@@ -398,9 +414,17 @@ export default function CheckInPage() {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <i className={`fas ${result.success ? 'fa-check-circle text-green-500' : 'fa-exclamation-circle text-red-500'} text-2xl`}></i>
+                    <i
+                      className={`fas ${
+                        result.success
+                          ? 'fa-check-circle text-green-500'
+                          : 'fa-exclamation-circle text-red-500'
+                      } text-2xl`}
+                    ></i>
                     <div>
-                      <p className="font-semibold text-gray-800">{result.success ? 'Check‑in Successful' : 'Check‑in Failed'}</p>
+                      <p className="font-semibold text-gray-800">
+                        {result.success ? 'Check‑in Successful' : 'Check‑in Failed'}
+                      </p>
                       <p className="text-sm text-gray-600">{result.message}</p>
                     </div>
                   </div>
@@ -416,9 +440,16 @@ export default function CheckInPage() {
                       </div>
                       <div className="divide-y divide-gray-100">
                         {attendeeFields.map((field, idx) => (
-                          <div key={idx} className="py-2 flex items-start justify-between gap-4">
-                            <span className="text-gray-500 text-sm font-medium capitalize">{field.label}</span>
-                            <span className="text-gray-700 text-sm font-medium break-words text-right">{field.value || '—'}</span>
+                          <div
+                            key={idx}
+                            className="py-2 flex items-start justify-between gap-4"
+                          >
+                            <span className="text-gray-500 text-sm font-medium capitalize">
+                              {field.label}
+                            </span>
+                            <span className="text-gray-700 text-sm font-medium break-words text-right">
+                              {field.value || '—'}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -434,7 +465,7 @@ export default function CheckInPage() {
                 </div>
               )}
 
-              {/* Manual input */}
+              {/* Input form */}
               <form onSubmit={handleManualSubmit} className="mt-4 border-t pt-4">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-gray-500">
@@ -453,7 +484,9 @@ export default function CheckInPage() {
                     type="text"
                     value={manualInput}
                     onChange={(e) => setManualInput(e.target.value)}
-                    placeholder={inputMode === 'external' ? 'Scan QR code...' : 'Paste QR data...'}
+                    placeholder={
+                      inputMode === 'external' ? 'Scan QR code...' : 'Paste QR data...'
+                    }
                     className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:ring-1 focus:ring-orange-500 outline-none"
                     autoFocus={inputMode === 'external'}
                     disabled={loading}
@@ -468,7 +501,7 @@ export default function CheckInPage() {
                 </div>
                 {inputMode === 'external' && (
                   <p className="text-[10px] text-gray-400 mt-1">
-                    The scanner will auto‑submit after typing the data.
+                    The scanner will auto‑submit when it sends Enter.
                   </p>
                 )}
                 {loading && (
@@ -487,12 +520,15 @@ export default function CheckInPage() {
                 <li>Once scanned, the code becomes invalid for future entries.</li>
                 <li>QR codes from one event cannot be used for another event.</li>
                 <li>All scan attempts are logged for audit.</li>
-                <li><strong>External scanners:</strong> switch to External Scanner mode, focus the input, and scan – it auto‑submits.</li>
+                <li>
+                  <strong>External scanners:</strong> switch to External Scanner mode,
+                  focus the input, and scan – it auto‑submits on Enter.
+                </li>
               </ul>
             </div>
           </div>
 
-          {/* Right: Scan History list (desktop) */}
+          {/* Right: Scan History */}
           <div className="lg:col-span-1 bg-white rounded-2xl border border-gray-200 shadow-sm p-6 h-fit lg:sticky lg:top-5">
             <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
               <i className="fas fa-history text-orange-500"></i> Scan History
@@ -516,13 +552,19 @@ export default function CheckInPage() {
                         <p className="text-sm font-medium text-gray-800 truncate">
                           {getHistoryPrimaryText(scan)}
                         </p>
-                        {/* Display all QR Data Content fields inline */}
                         {scan.qrDataFields && scan.qrDataFields.length > 0 && (
                           <div className="mt-2 space-y-1">
                             {scan.qrDataFields.map((field, fIdx) => (
-                              <div key={fIdx} className="flex items-start justify-between gap-2">
-                                <span className="text-xs text-gray-500 capitalize">{field.label}:</span>
-                                <span className="text-xs text-gray-700 break-words text-right">{field.value || '—'}</span>
+                              <div
+                                key={fIdx}
+                                className="flex items-start justify-between gap-2"
+                              >
+                                <span className="text-xs text-gray-500 capitalize">
+                                  {field.label}:
+                                </span>
+                                <span className="text-xs text-gray-700 break-words text-right">
+                                  {field.value || '—'}
+                                </span>
                               </div>
                             ))}
                           </div>
@@ -533,9 +575,13 @@ export default function CheckInPage() {
                           </span>
                         )}
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        scan.status === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                          scan.status === 'success'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
                         {scan.status}
                       </span>
                     </div>
@@ -550,7 +596,7 @@ export default function CheckInPage() {
         </div>
       </div>
 
-      {/* History Detail Modal (still available if you want extra details) */}
+      {/* History Detail Modal */}
       {selectedHistoryScan && (
         <Modal
           isOpen={historyModalOpen}
@@ -561,16 +607,28 @@ export default function CheckInPage() {
           <div className="space-y-2 text-sm">
             <p>
               <strong>Status:</strong>{' '}
-              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(selectedHistoryScan.status)}`}>
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(
+                  selectedHistoryScan.status
+                )}`}
+              >
                 {selectedHistoryScan.status}
               </span>
             </p>
-            <p><strong>Time:</strong> {new Date(selectedHistoryScan.timestamp).toLocaleString()}</p>
-            {selectedHistoryScan.message && <p><strong>Message:</strong> {selectedHistoryScan.message}</p>}
+            <p>
+              <strong>Time:</strong>{' '}
+              {new Date(selectedHistoryScan.timestamp).toLocaleString()}
+            </p>
+            {selectedHistoryScan.message && (
+              <p>
+                <strong>Message:</strong> {selectedHistoryScan.message}
+              </p>
+            )}
 
             <div className="border-t pt-2 mt-2">
               <p className="font-semibold text-gray-700 mb-1">Attendee Details</p>
-              {selectedHistoryScan.qrDataFields && selectedHistoryScan.qrDataFields.length > 0 ? (
+              {selectedHistoryScan.qrDataFields &&
+              selectedHistoryScan.qrDataFields.length > 0 ? (
                 selectedHistoryScan.qrDataFields.map((field, idx) => (
                   <p key={idx}>
                     <strong>{field.label}:</strong> {field.value || '—'}
@@ -582,7 +640,10 @@ export default function CheckInPage() {
             </div>
           </div>
           <div className="flex justify-end mt-4">
-            <button onClick={() => setHistoryModalOpen(false)} className="bg-gray-200 px-4 py-2 rounded text-sm">
+            <button
+              onClick={() => setHistoryModalOpen(false)}
+              className="bg-gray-200 px-4 py-2 rounded text-sm"
+            >
               Close
             </button>
           </div>
