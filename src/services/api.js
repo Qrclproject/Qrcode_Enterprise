@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Get the base URL from environment variables, defaulting to the local server
-const baseEnvURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
+const baseEnvURL = import.meta.env.VITE_API_BASE_URL || 'https://cs9pdvgclfcterdoq7e9fy61.149.102.136.125.sslip.io';
 
 const api = axios.create({
   // Automatically appends /api if it isn't explicitly included in the environment variable string

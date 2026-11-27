@@ -14,6 +14,7 @@ import {
   Filler,
 } from 'chart.js';
 import StatsCard from '../components/analytics/StatsCard';
+import { SkeletonCard } from '../components/common/Skeleton';
 import {
   getDashboard,
   getMessagesOverTime,
@@ -44,6 +45,7 @@ export default function AnalyticsPage() {
   useEffect(() => {
     const fetchAll = async () => {
       try {
+        // ─── Parallel Fetching (Huge speed boost) ───
         const [dashRes, messagesRes, usageRes, historyRes] = await Promise.all([
           getDashboard(),
           getMessagesOverTime(14),
@@ -76,21 +78,34 @@ export default function AnalyticsPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <i className="fas fa-circle-notch fa-spin text-3xl text-gray-400"></i>
+      <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="h-8 w-64 bg-gray-200 rounded-xl animate-pulse" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="h-80 bg-white border border-gray-200 rounded-2xl animate-pulse" />
+            <div className="h-80 bg-white border border-gray-200 rounded-2xl animate-pulse" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="h-72 bg-white border border-gray-200 rounded-2xl animate-pulse" />
+            <div className="lg:col-span-2 h-72 bg-white border border-gray-200 rounded-2xl animate-pulse" />
+          </div>
+        </div>
       </div>
     );
   }
 
-  // Chart data - Updated to Monochrome
+  // Chart data - Monochrome
   const lineData = {
     labels: messagesData?.labels || [],
     datasets: [
       {
         label: 'Messages Sent',
         data: messagesData?.counts || [],
-        borderColor: '#111111', // Solid Black
-        backgroundColor: 'rgba(17, 17, 17, 0.05)', // Very light gray fill
+        borderColor: '#111111',
+        backgroundColor: 'rgba(17, 17, 17, 0.05)',
         fill: true,
         tension: 0.3,
         pointRadius: 0,
@@ -110,13 +125,13 @@ export default function AnalyticsPage() {
       {
         label: 'Sent',
         data: barSent,
-        backgroundColor: '#d1d5db', // Gray-300
+        backgroundColor: '#d1d5db',
         borderRadius: 4,
       },
       {
         label: 'Delivered',
         data: barDelivered,
-        backgroundColor: '#111111', // Solid Black
+        backgroundColor: '#111111',
         borderRadius: 4,
       },
     ],
@@ -142,35 +157,13 @@ export default function AnalyticsPage() {
           <i className="fas fa-chart-line text-gray-900"></i> Analytics Overview
         </h1>
 
-        {/* Stats cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatsCard
-            icon="paper-plane"
-            label="Total Campaigns"
-            value={stats?.totalCampaigns ?? 0}
-            subtitle={`${stats?.delivered ?? 0} delivered`}
-          />
-          <StatsCard
-            icon="check-circle"
-            label="Delivered"
-            value={stats?.totalDelivered?.toLocaleString() ?? 0}
-            subtitle={`${stats?.totalDelivered ? ((stats.totalDelivered / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} delivery rate`}
-          />
-          <StatsCard
-            icon="exclamation-circle"
-            label="Failed"
-            value={stats?.totalFailed ?? 0}
-            subtitle={`${stats?.totalFailed ? ((stats.totalFailed / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} of total`}
-          />
-          <StatsCard
-            icon="clock"
-            label="Avg. Send Time"
-            value={stats?.avgSendTime ? `${stats.avgSendTime}s` : 'N/A'}
-            subtitle="per message"
-          />
+          <StatsCard icon="paper-plane" label="Total Campaigns" value={stats?.totalCampaigns ?? 0} subtitle={`${stats?.delivered ?? 0} delivered`} />
+          <StatsCard icon="check-circle" label="Delivered" value={stats?.totalDelivered?.toLocaleString() ?? 0} subtitle={`${stats?.totalDelivered ? ((stats.totalDelivered / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} delivery rate`} />
+          <StatsCard icon="exclamation-circle" label="Failed" value={stats?.totalFailed ?? 0} subtitle={`${stats?.totalFailed ? ((stats.totalFailed / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} of total`} />
+          <StatsCard icon="clock" label="Avg. Send Time" value={stats?.avgSendTime ? `${stats.avgSendTime}s` : 'N/A'} subtitle="per message" />
         </div>
 
-        {/* Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
             <h2 className="font-bold text-gray-900 mb-4">Messages Sent (Last 14 Days)</h2>

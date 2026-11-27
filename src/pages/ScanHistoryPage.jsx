@@ -13,6 +13,7 @@ export default function ScanHistoryPage() {
 
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -87,8 +88,8 @@ export default function ScanHistoryPage() {
 
   const statusBadge = (status) =>
     status === 'success'
-      ? 'bg-gray-100 text-gray-900 border border-gray-200'
-      : 'bg-red-50 text-red-600 border border-red-100';
+      ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+      : 'bg-red-50 text-red-600 border-red-200';
 
   const getAttendeeDisplay = (scan) => {
     if (scan.qrDataFields && scan.qrDataFields.length > 0) {
@@ -101,17 +102,46 @@ export default function ScanHistoryPage() {
   const filteredHistory = statusFilter === 'all' ? history : history.filter(scan => scan.status === statusFilter);
 
   // ─── Export helpers ─────────────────────────────────────────────
-  const getExportData = () => {
-    return filteredHistory.map(scan => {
-      const row = { Attendee: getAttendeeDisplay(scan), Status: scan.status, Time: new Date(scan.timestamp).toLocaleString() };
-      if (scan.qrDataFields) scan.qrDataFields.forEach(f => { row[f.label] = f.value || ''; });
+  
+  // 1. Fetch ALL records for export (bypassing pagination)
+  const fetchAllForExport = async () => {
+    try {
+      const params = { search: debouncedSearch, page: 1, limit: 100000 }; // High limit
+      const res = await api.get(`/campaigns/${campaignId}/scan-history`, { params });
+      
+      if (res.success) {
+        let allData = res.data.history || [];
+        if (statusFilter !== 'all') {
+          allData = allData.filter(scan => scan.status === statusFilter);
+        }
+        return allData;
+      }
+      return [];
+    } catch (err) {
+      showToast('error', 'Export failed', 'Could not fetch all data from server.');
+      return [];
+    }
+  };
+
+  // 2. Format the raw array into rows
+  const processExportData = (dataArray) => {
+    return dataArray.map(scan => {
+      const row = {
+        Attendee: getAttendeeDisplay(scan),
+        Status: scan.status,
+        Time: new Date(scan.timestamp).toLocaleString(),
+      };
+      if (scan.qrDataFields && scan.qrDataFields.length > 0) {
+        scan.qrDataFields.forEach(field => {
+          row[field.label] = field.value || '';
+        });
+      }
       return row;
     });
   };
 
-  const getHeaders = () => {
-    const data = getExportData();
-    return Array.from(new Set(data.flatMap(obj => Object.keys(obj))));
+  const getHeaders = (processedData) => {
+    return Array.from(new Set(processedData.flatMap(obj => Object.keys(obj))));
   };
 
   const escapeCsv = (value) => {
@@ -119,11 +149,23 @@ export default function ScanHistoryPage() {
     return `"${String(value).replace(/"/g, '""')}"`;
   };
 
-  const exportCSV = () => {
-    const data = getExportData();
-    if (data.length === 0) return showToast('warning', 'No data', 'Nothing to export.');
-    const headers = getHeaders();
-    const csvContent = [headers.map(escapeCsv).join(','), ...data.map(row => headers.map(h => escapeCsv(row[h] ?? '')).join(','))].join('\n');
+  // 3. Export Functions
+  const exportCSV = async () => {
+    setIsExporting(true);
+    showToast('info', 'Preparing export...', 'Fetching all records...');
+    const rawData = await fetchAllForExport();
+    if (rawData.length === 0) {
+      setIsExporting(false);
+      return showToast('warning', 'No data', 'Nothing to export.');
+    }
+    
+    const data = processExportData(rawData);
+    const headers = getHeaders(data);
+    const csvContent = [
+      headers.map(escapeCsv).join(','),
+      ...data.map(row => headers.map(h => escapeCsv(row[h] ?? '')).join(','))
+    ].join('\n');
+
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -131,36 +173,114 @@ export default function ScanHistoryPage() {
     link.click();
     URL.revokeObjectURL(link.href);
     showToast('success', 'CSV exported', 'Download started.');
+    setIsExporting(false);
   };
 
-  const exportExcel = () => {
-    const data = getExportData();
-    if (data.length === 0) return showToast('warning', 'No data', 'Nothing to export.');
+  const exportExcel = async () => {
+    setIsExporting(true);
+    showToast('info', 'Preparing export...', 'Fetching all records...');
+    const rawData = await fetchAllForExport();
+    if (rawData.length === 0) {
+      setIsExporting(false);
+      return showToast('warning', 'No data', 'Nothing to export.');
+    }
+
+    const data = processExportData(rawData);
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'ScanHistory');
     XLSX.writeFile(workbook, `scan_history_${campaignId}.xlsx`);
     showToast('success', 'Excel exported', 'Download started.');
+    setIsExporting(false);
   };
 
-  const exportPDF = () => {
-    const data = getExportData();
-    if (data.length === 0) return showToast('warning', 'No data', 'Nothing to export.');
-    const headers = getHeaders();
-    let html = `<html><head><title>Scan History</title><style>body{font-family:sans-serif;margin:20px;}h1{font-size:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:12px;}th{background-color:#f2f2f2;}</style></head><body><h1>Scan History - ${campaignId}</h1><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${data.map(row => `<tr>${headers.map(h => `<td>${row[h] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
+  const exportPDF = async () => {
+    setIsExporting(true);
+    showToast('info', 'Preparing export...', 'Fetching all records...');
+    const rawData = await fetchAllForExport();
+    if (rawData.length === 0) {
+      setIsExporting(false);
+      return showToast('warning', 'No data', 'Nothing to export.');
+    }
+
+    const data = processExportData(rawData);
+    const headers = getHeaders(data);
+    let html = `
+      <html>
+        <head>
+          <title>Scan History</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 20px; }
+            h1 { font-size: 20px; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 12px; }
+            th { background-color: #f2f2f2; }
+          </style>
+        </head>
+        <body>
+          <h1>Scan History - ${campaignId}</h1>
+          <table>
+            <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${data.map(row => `<tr>${headers.map(h => `<td>${row[h] ?? ''}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `;
+
     const printWindow = window.open('', '_blank', 'width=800,height=600');
-    if (!printWindow) return showToast('error', 'Popup blocked', 'Allow popups to export PDF.');
-    printWindow.document.write(html); printWindow.document.close(); printWindow.focus(); printWindow.print();
+    if (!printWindow) {
+      showToast('error', 'Popup blocked', 'Allow popups to export PDF.');
+      setIsExporting(false);
+      return;
+    }
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    setIsExporting(false);
   };
 
-  const exportDOC = () => {
-    const data = getExportData();
-    if (data.length === 0) return showToast('warning', 'No data', 'Nothing to export.');
-    const headers = getHeaders();
-    let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset="utf-8"><title>Scan History</title><style>table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:8px;}</style></head><body><h1>Scan History - ${campaignId}</h1><table><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>${data.map(row => `<tr>${headers.map(h => `<td>${row[h] ?? ''}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
+  const exportDOC = async () => {
+    setIsExporting(true);
+    showToast('info', 'Preparing export...', 'Fetching all records...');
+    const rawData = await fetchAllForExport();
+    if (rawData.length === 0) {
+      setIsExporting(false);
+      return showToast('warning', 'No data', 'Nothing to export.');
+    }
+
+    const data = processExportData(rawData);
+    const headers = getHeaders(data);
+    let html = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset="utf-8">
+        <title>Scan History</title>
+        <style>
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #000; padding: 8px; }
+        </style>
+      </head>
+      <body>
+        <h1>Scan History - ${campaignId}</h1>
+        <table>
+          <tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>
+          ${data.map(row => `<tr>${headers.map(h => `<td>${row[h] ?? ''}</td>`).join('')}</tr>`).join('')}
+        </table>
+      </body>
+      </html>
+    `;
+
     const blob = new Blob(['\ufeff' + html], { type: 'application/msword' });
-    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `scan_history_${campaignId}.doc`; link.click(); URL.revokeObjectURL(link.href);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `scan_history_${campaignId}.doc`;
+    link.click();
+    URL.revokeObjectURL(link.href);
     showToast('success', 'DOC exported', 'Download started.');
+    setIsExporting(false);
   };
 
   if (loading) return <div className="flex-1 flex items-center justify-center"><i className="fas fa-circle-notch fa-spin text-3xl text-gray-400"></i></div>;
@@ -173,10 +293,18 @@ export default function ScanHistoryPage() {
             <i className="fas fa-history text-gray-900"></i> Scan History
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={exportCSV} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"><i className="fas fa-file-csv mr-1"></i> CSV</button>
-            <button onClick={exportExcel} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"><i className="fas fa-file-excel mr-1"></i> Excel</button>
-            <button onClick={exportPDF} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"><i className="fas fa-file-pdf mr-1"></i> PDF</button>
-            <button onClick={exportDOC} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm"><i className="fas fa-file-word mr-1"></i> DOC</button>
+            <button onClick={exportCSV} disabled={isExporting} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50">
+              {isExporting ? <i className="fas fa-circle-notch fa-spin mr-1"></i> : <i className="fas fa-file-csv mr-1"></i>} CSV
+            </button>
+            <button onClick={exportExcel} disabled={isExporting} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50">
+              {isExporting ? <i className="fas fa-circle-notch fa-spin mr-1"></i> : <i className="fas fa-file-excel mr-1"></i>} Excel
+            </button>
+            <button onClick={exportPDF} disabled={isExporting} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50">
+              {isExporting ? <i className="fas fa-circle-notch fa-spin mr-1"></i> : <i className="fas fa-file-pdf mr-1"></i>} PDF
+            </button>
+            <button onClick={exportDOC} disabled={isExporting} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-50">
+              {isExporting ? <i className="fas fa-circle-notch fa-spin mr-1"></i> : <i className="fas fa-file-word mr-1"></i>} DOC
+            </button>
             <button onClick={() => navigate(-1)} className="text-sm font-semibold text-gray-500 hover:text-gray-900 px-2 transition-colors">← Back</button>
           </div>
         </div>
@@ -217,7 +345,7 @@ export default function ScanHistoryPage() {
                     <tr key={idx} className="hover:bg-gray-50/80 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-gray-900">{getAttendeeDisplay(scan)}</td>
                       <td className="px-5 py-4">
-                        <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold ${statusBadge(scan.status)}`}>{scan.status}</span>
+                        <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold border ${statusBadge(scan.status)}`}>{scan.status}</span>
                       </td>
                       <td className="px-5 py-4 text-xs text-gray-500 font-medium">{new Date(scan.timestamp).toLocaleString()}</td>
                       <td className="px-5 py-4">
