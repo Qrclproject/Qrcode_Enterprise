@@ -33,9 +33,7 @@ export default function RegisterPage() {
         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
         
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center">
-            <i className="fas fa-qrcode text-black text-lg"></i>
-          </div>
+          <img src="/logo.png" alt="EventPass" className="h-10 w-auto object-contain bg-white rounded-lg p-1" />
           <span className="text-xl font-bold tracking-tight">EventPass</span>
         </div>
 
@@ -59,9 +57,7 @@ export default function RegisterPage() {
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm space-y-8">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-8 h-8 bg-black rounded-lg flex items-center justify-center">
-              <i className="fas fa-qrcode text-white text-lg"></i>
-            </div>
+            <img src="/logo.png" alt="EventPass" className="h-10 w-auto object-contain" />
             <span className="text-xl font-bold tracking-tight text-gray-900">EventPass</span>
           </div>
 

@@ -32,11 +32,12 @@ export default function LoginPage() {
         {/* Abstract Background Pattern */}
         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
         
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center">
-            <i className="fas fa-qrcode text-black text-lg"></i>
+        {/* Updated Logo Section */}
+        <div className="relative z-10 flex items-center gap-4">
+          <div className="bg-white rounded-xl px-3 py-2 shadow-sm flex items-center justify-center">
+            <img src="/logo.png" alt="Logo" className="h-50 w-auto object-contain" />
           </div>
-          <span className="text-xl font-bold tracking-tight">EventPass</span>
+    
         </div>
 
         <div className="relative z-10">
@@ -59,11 +60,9 @@ export default function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm space-y-8">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-8 h-8 bg-black rounded-lg flex items-center justify-center">
-              <i className="fas fa-qrcode text-white text-lg"></i>
-            </div>
-            <span className="text-xl font-bold tracking-tight text-gray-900">EventPass</span>
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <img src="/logo.png" alt="Logo" className="h-50 w-auto object-contain" />
+      
           </div>
 
           <div>
@@ -107,19 +106,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200"></div></div>
-            <div className="relative flex justify-center text-xs"><span className="bg-white px-2 text-gray-400">or</span></div>
-          </div>
-
-          <button className="w-full bg-white border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-all flex items-center justify-center gap-2">
-            <i className="fab fa-google text-red-500"></i> Continue with Google
-          </button>
-
-          <p className="text-center text-sm text-gray-500">
-            Don't have an account?{' '}
-            <Link to="/register" className="font-semibold text-black hover:underline">Create an account</Link>
-          </p>
+          
         </div>
       </div>
     </div>
