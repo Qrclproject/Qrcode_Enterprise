@@ -1,36 +1,38 @@
 @import "tailwindcss";
 
-/* ====== Design Tokens ====== */
+/* ====== Design Tokens (Monochrome SaaS) ====== */
 :root {
-  --gradient-primary: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-  --gradient-secondary: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
-  --gradient-subtle: linear-gradient(145deg, #ffffff 0%, #f9fafb 100%);
-  --gradient-dark: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.05);
-  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --color-primary: #111111;
+  --color-primary-hover: #000000;
+  --color-bg-base: #f9fafb;
+  --color-bg-card: #ffffff;
+  --color-border: #e5e7eb;
+  --color-border-hover: #d1d5db;
+  --color-text-main: #111827;
+  --color-text-muted: #6b7280;
+  
+  --shadow-soft: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 }
 
 /* ====== Custom Dashboard Components ====== */
 .dashboard-panel {
-  @apply rounded-2xl border border-gray-200 flex flex-col;
-  background: var(--gradient-subtle);
+  @apply rounded-2xl border border-gray-200 flex flex-col bg-white;
   box-shadow: var(--shadow-soft);
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .dashboard-panel:hover {
   box-shadow: var(--shadow-card);
-  transform: translateY(-1px);
+  border-color: var(--color-border-hover);
 }
 
 .panel-header {
-  @apply text-xs font-bold text-orange-600 mb-3 flex items-center gap-2 tracking-wide;
+  @apply text-[11px] font-bold text-gray-900 mb-4 flex items-center gap-2 tracking-wider uppercase;
 }
 
 .panel-badge {
-  @apply text-white w-5 h-5 rounded-md flex items-center justify-center text-[0.65rem] font-extrabold;
-  background: var(--gradient-primary);
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
+  @apply bg-[#111111] text-white w-5 h-5 rounded-md flex items-center justify-center text-[0.65rem] font-bold;
 }
 
 /* ====== WhatsApp Phone Mockup ====== */
@@ -38,13 +40,13 @@
   width: 100%;
   max-width: 280px;
   height: 520px;
-  border: 10px solid #1a1a2e;
+  border: 10px solid #111111;
   border-radius: 36px;
-  background: #e5ddd5;
+  background: #e5ddd5; /* Keep WhatsApp classic bg */
   margin: 0 auto;
   overflow: hidden;
   position: relative;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15);
 }
 
 .phone-notch-bar {
@@ -54,13 +56,13 @@
   transform: translateX(-50%);
   width: 100px;
   height: 22px;
-  background: #1a1a2e;
+  background: #111111;
   border-radius: 0 0 14px 14px;
   z-index: 10;
 }
 
 .wa-chat-header {
-  background: linear-gradient(135deg, #075e54 0%, #054d44 100%);
+  background: #1f2937; /* Dark gray replacing WhatsApp green for SaaS look */
   color: #fff;
   padding: 32px 12px 10px 12px;
   display: flex;
@@ -70,16 +72,17 @@
 }
 
 .wa-bubble-out {
-  background: #dcf8c6;
+  background: #ffffff;
   border-radius: 7px 7px 3px 7px;
   padding: 8px 10px;
   margin: 10px 12px;
   font-size: 12.5px;
-  color: #111;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   position: relative;
   max-width: 85%;
   margin-left: auto;
+  border: 1px solid #f3f4f6;
 }
 
 .wa-bubble-out::after {
@@ -89,53 +92,54 @@
   right: -7px;
   width: 0;
   height: 0;
-  border-top: 8px solid #dcf8c6;
+  border-top: 8px solid #ffffff;
   border-right: 8px solid transparent;
 }
 
 /* ====== Status Badge ====== */
 .status-badge {
-  @apply px-2 py-0.5 rounded-full text-[11px] font-semibold;
+  @apply px-2.5 py-1 rounded-full text-[11px] font-medium border;
 }
 
 /* ====== Template Card ====== */
 .template-card {
   transition: all 0.2s ease;
-  border: 1px solid #e2e8f0;
-  background: var(--gradient-subtle);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  box-shadow: var(--shadow-soft);
 }
 
 .template-card:hover {
-  border-color: #fdba74;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.07);
-  transform: translateY(-2px);
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-card);
+  transform: translateY(-1px);
 }
 
 /* ====== Variant Pills ====== */
 .variant-pill {
-  @apply px-2.5 py-0.5 rounded-full text-[10px] font-medium border cursor-pointer select-none transition;
-  transition: all 0.2s ease;
+  @apply px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer select-none transition-all;
   border: 1px solid #d1d5db;
+  color: #4b5563;
+  background: #ffffff;
 }
 
 .variant-pill.active {
-  background: var(--gradient-primary);
-  color: white;
-  border-color: #ea580c;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* ====== View Toggle Active State ====== */
 .active-view {
-  background: var(--gradient-primary);
+  background: #111111;
   @apply text-white;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* ====== Modal Overlay ====== */
 .modal-overlay {
-  @apply bg-black/50 backdrop-blur-sm;
-  background: rgba(15, 23, 42, 0.45);
+  @apply bg-black/40 backdrop-blur-sm;
 }
 
 /* ====== Animations ====== */
@@ -171,7 +175,7 @@
   position: absolute;
   cursor: pointer;
   top: 0; left: 0; right: 0; bottom: 0;
-  background-color: #cbd5e1;
+  background-color: #e5e7eb;
   transition: 0.3s;
   border-radius: 24px;
 }
@@ -183,9 +187,10 @@
   background-color: white;
   transition: 0.3s;
   border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 input:checked + .toggle-slider {
-  background: var(--gradient-primary);
+  background-color: #111111;
 }
 input:checked + .toggle-slider::before {
   transform: translateX(20px);
@@ -199,21 +204,23 @@ input:checked + .toggle-slider::before {
   min-height: 280px;
 }
 
-/* ====== Utility: Gradient Text ====== */
+/* ====== Form Inputs (Global Standard) ====== */
+.form-input, .form-select, .form-textarea {
+  @apply w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl p-2.5 focus:ring-2 focus:ring-black/5 focus:border-black outline-none transition-all;
+}
+
+/* ====== Utility: Gradient Text (Deprecated, using solid black now) ====== */
 .gradient-text {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #111111;
 }
 
 /* ====== Scrollbar ====== */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #e5e7eb;
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #d1d5db;
 }

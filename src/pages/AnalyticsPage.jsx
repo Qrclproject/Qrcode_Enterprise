@@ -77,20 +77,20 @@ export default function AnalyticsPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <i className="fas fa-spinner fa-pulse text-3xl text-gray-400"></i>
+        <i className="fas fa-circle-notch fa-spin text-3xl text-gray-400"></i>
       </div>
     );
   }
 
-  // Chart data
+  // Chart data - Updated to Monochrome
   const lineData = {
     labels: messagesData?.labels || [],
     datasets: [
       {
         label: 'Messages Sent',
         data: messagesData?.counts || [],
-        borderColor: '#ea580c', // Tailwind orange-600
-        backgroundColor: 'rgba(234, 88, 12, 0.1)', // Light orange fill
+        borderColor: '#111111', // Solid Black
+        backgroundColor: 'rgba(17, 17, 17, 0.05)', // Very light gray fill
         fill: true,
         tension: 0.3,
         pointRadius: 0,
@@ -98,7 +98,6 @@ export default function AnalyticsPage() {
     ],
   };
 
-  // For bar chart, use recent campaigns
   const barLabels = recentCampaigns.map((c) => c.name?.substring(0, 15) || '');
   const barSent = recentCampaigns.map((c) =>
     Array.isArray(c.recipients) ? c.recipients.length : c.recipients || 0
@@ -111,13 +110,13 @@ export default function AnalyticsPage() {
       {
         label: 'Sent',
         data: barSent,
-        backgroundColor: '#fdba74', // Tailwind orange-300
+        backgroundColor: '#d1d5db', // Gray-300
         borderRadius: 4,
       },
       {
         label: 'Delivered',
         data: barDelivered,
-        backgroundColor: '#10b981', // Emerald for success
+        backgroundColor: '#111111', // Solid Black
         borderRadius: 4,
       },
     ],
@@ -130,46 +129,41 @@ export default function AnalyticsPage() {
     datasets: [
       {
         data: doughnutValues,
-        // Updated first color to orange-600 instead of blue
-        backgroundColor: ['#ea580c', '#f59e0b', '#ec4899', '#8b5cf6', '#10b981'],
+        backgroundColor: ['#111111', '#374151', '#6b7280', '#9ca3af', '#d1d5db'],
         borderWidth: 0,
       },
     ],
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-5">
+    <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
       <div className="max-w-7xl mx-auto space-y-6">
-        <h1 className="text-xl font-extrabold text-gray-800 flex items-center gap-2">
-          <i className="fas fa-chart-line text-orange-500"></i> Analytics Overview
+        <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
+          <i className="fas fa-chart-line text-gray-900"></i> Analytics Overview
         </h1>
 
         {/* Stats cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatsCard
             icon="paper-plane"
-            color="orange" // Changed from blue
             label="Total Campaigns"
             value={stats?.totalCampaigns ?? 0}
             subtitle={`${stats?.delivered ?? 0} delivered`}
           />
           <StatsCard
             icon="check-circle"
-            color="emerald"
             label="Delivered"
             value={stats?.totalDelivered?.toLocaleString() ?? 0}
             subtitle={`${stats?.totalDelivered ? ((stats.totalDelivered / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} delivery rate`}
           />
           <StatsCard
             icon="exclamation-circle"
-            color="red"
             label="Failed"
             value={stats?.totalFailed ?? 0}
             subtitle={`${stats?.totalFailed ? ((stats.totalFailed / Math.max(1, stats.totalSent)) * 100).toFixed(1) + '%' : '0%'} of total`}
           />
           <StatsCard
             icon="clock"
-            color="amber"
             label="Avg. Send Time"
             value={stats?.avgSendTime ? `${stats.avgSendTime}s` : 'N/A'}
             subtitle="per message"
@@ -178,8 +172,8 @@ export default function AnalyticsPage() {
 
         {/* Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="font-bold text-gray-700 mb-3">Messages Sent (Last 14 Days)</h2>
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+            <h2 className="font-bold text-gray-900 mb-4">Messages Sent (Last 14 Days)</h2>
             <div className="h-64">
               {messagesData && (
                 <Line
@@ -188,20 +182,28 @@ export default function AnalyticsPage() {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
+                    scales: {
+                      x: { grid: { display: false } },
+                      y: { border: { display: false }, grid: { color: '#f3f4f6' } }
+                    }
                   }}
                 />
               )}
             </div>
           </div>
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="font-bold text-gray-700 mb-3">Campaign Performance (Recent)</h2>
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+            <h2 className="font-bold text-gray-900 mb-4">Campaign Performance (Recent)</h2>
             <div className="h-64">
               <Bar
                 data={barData}
                 options={{
                   responsive: true,
                   maintainAspectRatio: false,
-                  plugins: { legend: { position: 'bottom' } },
+                  plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+                  scales: {
+                    x: { grid: { display: false } },
+                    y: { border: { display: false }, grid: { color: '#f3f4f6' } }
+                  }
                 }}
               />
             </div>
@@ -209,57 +211,59 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="font-bold text-gray-700 mb-3">Template Usage</h2>
-            <div className="h-56">
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+            <h2 className="font-bold text-gray-900 mb-4">Template Usage</h2>
+            <div className="h-56 flex justify-center">
               <Doughnut
                 data={doughnutData}
                 options={{
                   responsive: true,
                   maintainAspectRatio: false,
-                  plugins: { legend: { position: 'right' } },
+                  plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8 } } },
+                  cutout: '75%'
                 }}
               />
             </div>
           </div>
-          <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-            <h2 className="font-bold text-gray-700 mb-3">Recent Campaigns</h2>
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm p-5 overflow-hidden">
+            <h2 className="font-bold text-gray-900 mb-4">Recent Campaigns</h2>
             {recentCampaigns.length === 0 ? (
-              <p className="text-gray-400 text-xs text-center py-4">No campaigns yet</p>
+              <p className="text-gray-400 text-sm text-center py-4">No campaigns yet</p>
             ) : (
-              <table className="min-w-full text-xs text-left">
-                <thead className="bg-gray-50 text-gray-500 font-semibold">
-                  <tr>
-                    <th className="px-4 py-2">Campaign</th>
-                    <th className="px-4 py-2">Sent</th>
-                    <th className="px-4 py-2">Delivered</th>
-                    <th className="px-4 py-2">Rate</th>
-                    <th className="px-4 py-2">Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {recentCampaigns.map((c) => {
-                    const sent = Array.isArray(c.recipients)
-                      ? c.recipients.length
-                      : c.recipients || 0;
-                    const delivered = c.delivered || 0;
-                    const rate =
-                      sent > 0 ? ((delivered / sent) * 100).toFixed(1) + '%' : '0%';
-                    const date = c.createdAt
-                      ? new Date(c.createdAt).toLocaleDateString()
-                      : '';
-                    return (
-                      <tr key={c._id}>
-                        <td className="px-4 py-2.5 font-medium">{c.name}</td>
-                        <td className="px-4 py-2.5">{sent}</td>
-                        <td className="px-4 py-2.5 text-emerald-600">{delivered}</td>
-                        <td className="px-4 py-2.5">{rate}</td>
-                        <td className="px-4 py-2.5 text-gray-500">{date}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm text-left">
+                  <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
+                    <tr>
+                      <th className="px-4 py-3 rounded-tl-lg">Campaign</th>
+                      <th className="px-4 py-3">Sent</th>
+                      <th className="px-4 py-3">Delivered</th>
+                      <th className="px-4 py-3">Rate</th>
+                      <th className="px-4 py-3 rounded-tr-lg">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {recentCampaigns.map((c) => {
+                      const sent = Array.isArray(c.recipients) ? c.recipients.length : c.recipients || 0;
+                      const delivered = c.delivered || 0;
+                      const rate = sent > 0 ? ((delivered / sent) * 100).toFixed(1) + '%' : '0%';
+                      const date = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '';
+                      return (
+                        <tr key={c._id} className="hover:bg-gray-50/80 transition-colors">
+                          <td className="px-4 py-3 font-semibold text-gray-900">{c.name}</td>
+                          <td className="px-4 py-3 text-gray-600">{sent}</td>
+                          <td className="px-4 py-3 text-gray-900 font-medium">{delivered}</td>
+                          <td className="px-4 py-3">
+                            <span className="bg-gray-100 text-gray-800 px-2 py-0.5 rounded-full text-xs font-medium">
+                              {rate}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-gray-500 text-xs">{date}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>

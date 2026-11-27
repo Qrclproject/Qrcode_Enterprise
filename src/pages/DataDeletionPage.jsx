@@ -1,60 +1,66 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useToast } from '../components/layout/Toast';
+import api from '../services/api';
+
 export default function DataDeletionPage() {
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const showToast = useToast();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.post('/data-deletion-request', { email });
+      showToast('success', 'Request received', 'Your data deletion request has been submitted.');
+      setEmail('');
+    } catch (err) {
+      showToast('error', 'Request failed', err.response?.data?.message || err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto p-5">
-      <div className="max-w-3xl mx-auto space-y-6 bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-800">Data Deletion Instructions</h1>
-        <p className="text-xs text-gray-400">Last updated: July 29, 2026</p>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6 font-sans">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-trash-alt text-gray-900 text-xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Data Deletion Request</h2>
+          <p className="text-sm text-gray-500 mt-2 leading-relaxed">
+            Enter the email address associated with your account. We will process your request and delete all associated data within 30 days.
+          </p>
+        </div>
 
-        <p className="text-sm text-gray-700 leading-relaxed">
-          At QRCODE ENTERPRISE, we respect your privacy and your right to control your
-          personal data. This page explains how you can request the deletion of your data
-          associated with our WhatsApp ticketing and QR‑code delivery platform.
-        </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Email Address</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-black/5 focus:border-black transition-all bg-gray-50/50 focus:bg-white"
+              placeholder="name@company.com"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#111111] text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-black transition-all disabled:opacity-70 flex justify-center items-center h-11"
+          >
+            {loading ? <i className="fas fa-circle-notch fa-spin"></i> : 'Submit Request'}
+          </button>
+        </form>
 
-        <h2 className="text-lg font-semibold text-gray-800">How to Request Data Deletion</h2>
-        <p className="text-sm text-gray-700 leading-relaxed">
-          You can delete your account and all associated data directly from your dashboard,
-          or by contacting our support team.
-        </p>
-
-        <h3 className="text-md font-semibold text-gray-700">Option 1: Delete from Dashboard</h3>
-        <p className="text-sm text-gray-700 leading-relaxed">
-          Log in to your account at{' '}
-          <a href="https://qrclfrontendevent.vercel.app" className="text-orange-500 hover:underline">
-            qrclfrontendevent.vercel.app
-          </a>
-          , navigate to <strong>Settings → Danger Zone</strong>, and click
-          <strong> “Delete Account”</strong>. This will permanently erase all your personal
-          information, campaign data, and uploaded attendee lists from our servers.
-        </p>
-
-        <h3 className="text-md font-semibold text-gray-700">Option 2: Email Request</h3>
-        <p className="text-sm text-gray-700 leading-relaxed">
-          Send an email to{' '}
-          <a href="mailto:support@qrcl.ng" className="text-orange-500 hover:underline">
-            support@qrcl.ng
-          </a>{' '}
-          with the subject line “Data Deletion Request”. Please include the email address
-          associated with your account. We will process your request within 14 business days
-          and confirm once your data has been deleted.
-        </p>
-
-        <h3 className="text-md font-semibold text-gray-700">What Data Is Deleted</h3>
-        <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
-          <li>Your account profile (name, email, password hash).</li>
-          <li>All campaigns you created (recipient lists, message logs).</li>
-          <li>All uploaded attendee data (names, phone numbers, QR code URLs).</li>
-          <li>All generated QR code images stored on Cloudinary.</li>
-        </ul>
-
-        <h2 className="text-lg font-semibold text-gray-800">Contact Us</h2>
-        <p className="text-sm text-gray-700 leading-relaxed">
-          If you have any questions about data deletion, please contact:
-          <br />
-          <strong>Email:</strong> support@qrcl.ng
-          <br />
-          <strong>Address:</strong> 123 QR Code Street, Lagos, Nigeria.
-        </p>
+        <div className="mt-8 pt-6 border-t border-gray-100 text-center">
+          <Link to="/login" className="text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors">
+            Return to Login
+          </Link>
+        </div>
       </div>
     </div>
   );

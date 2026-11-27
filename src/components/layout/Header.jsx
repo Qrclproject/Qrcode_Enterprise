@@ -62,20 +62,23 @@ export default function Header({ onToggleMobileMenu }) {
   // ─── Status styling ──────────────────────────────────────────
   const statusConfig = {
     healthy: {
-      bg: 'bg-gradient-to-r from-emerald-50 to-emerald-100',
+      bg: 'bg-emerald-50',
       text: 'text-emerald-700',
+      border: 'border-emerald-200',
       dot: 'bg-emerald-500',
       label: 'API Healthy',
     },
     unhealthy: {
-      bg: 'bg-gradient-to-r from-red-50 to-red-100',
+      bg: 'bg-red-50',
       text: 'text-red-700',
+      border: 'border-red-200',
       dot: 'bg-red-500',
       label: 'API Error',
     },
     loading: {
-      bg: 'bg-gradient-to-r from-gray-50 to-gray-100',
+      bg: 'bg-gray-50',
       text: 'text-gray-500',
+      border: 'border-gray-200',
       dot: 'bg-gray-400 animate-pulse',
       label: 'Checking...',
     },
@@ -84,40 +87,41 @@ export default function Header({ onToggleMobileMenu }) {
 
   return (
     <>
-      <header className="h-14 bg-white/90 backdrop-blur-md border-b border-gray-200/80 flex items-center justify-between px-5 shrink-0 shadow-sm sticky top-0 z-20">
-        <div className="flex items-center gap-3">
+      <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 shrink-0 sticky top-0 z-20">
+        <div className="flex items-center gap-4">
           <button
             onClick={onToggleMobileMenu}
-            className="lg:hidden text-gray-500 hover:text-gray-800 focus:outline-none transition-colors"
+            className="lg:hidden text-gray-500 hover:text-gray-900 focus:outline-none transition-colors"
             aria-label="Toggle sidebar"
           >
             <i className="fas fa-bars text-lg"></i>
           </button>
-          <div className="text-xs text-gray-400 font-medium">
-            {parent} / <span className="text-gray-700 font-semibold">{current}</span>
+          <div className="text-sm font-medium text-gray-400">
+            {parent} <span className="mx-1.5">/</span> <span className="text-gray-900">{current}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-gray-500">
+        <div className="flex items-center gap-4 text-sm text-gray-500">
           {/* ─── Dynamic health badge ─────────────────────────────── */}
           <span
-            className={`${status.bg} ${status.text} px-2.5 py-1 rounded-full font-semibold flex items-center gap-1.5 transition-colors duration-300 shadow-sm`}
+            className={`${status.bg} ${status.text} ${status.border} border px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors duration-300 shadow-sm`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`}></span>
             {status.label}
           </span>
 
-          <i className="fas fa-bell text-gray-400 cursor-pointer hover:text-gray-600 transition-colors"></i>
-          <div className="flex items-center gap-2 ml-2">
-            <span className="text-gray-700 font-medium">{user?.name || 'User'}</span>
+          <i className="fas fa-bell text-gray-400 cursor-pointer hover:text-gray-900 transition-colors"></i>
+          
+          <div className="flex items-center gap-3 ml-2 pl-4 border-l border-gray-200">
+            <span className="text-gray-900 font-medium text-sm">{user?.name || 'User'}</span>
             <button
               onClick={openLogoutModal}
-              className="text-gray-400 hover:text-red-500 transition-colors"
+              className="text-gray-400 hover:text-red-500 transition-colors p-1"
               title="Logout"
               disabled={isLoggingOut}
             >
               {isLoggingOut ? (
-                <i className="fas fa-spinner fa-spin"></i>
+                <i className="fas fa-circle-notch fa-spin"></i>
               ) : (
                 <i className="fas fa-sign-out-alt"></i>
               )}
@@ -133,11 +137,11 @@ export default function Header({ onToggleMobileMenu }) {
         title="Confirm Logout"
         size="max-w-md"
       >
-        <div className="space-y-4">
-          <p className="text-sm text-gray-600">
+        <div className="space-y-6">
+          <p className="text-sm text-gray-500">
             Are you sure you want to log out? You will need to log in again to access your account.
           </p>
-          <div className="flex justify-end gap-2 pt-2 border-t">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-gray-100">
             <Button
               variant="outline"
               onClick={closeLogoutModal}
@@ -152,7 +156,7 @@ export default function Header({ onToggleMobileMenu }) {
             >
               {isLoggingOut ? (
                 <>
-                  <i className="fas fa-spinner fa-spin mr-1"></i> Logging out...
+                  <i className="fas fa-circle-notch fa-spin mr-2"></i> Logging out...
                 </>
               ) : (
                 'Logout'

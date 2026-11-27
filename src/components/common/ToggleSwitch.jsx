@@ -1,7 +1,7 @@
 export default function ToggleSwitch({ checked, onChange, label }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer group">
-      {label && <span className="text-xs text-gray-600">{label}</span>}
+    <label className="flex items-center gap-2.5 cursor-pointer group">
+      {label && <span className="text-sm text-gray-700 font-medium">{label}</span>}
       <div className="relative inline-block w-10 h-5">
         <input
           type="checkbox"
@@ -12,14 +12,12 @@ export default function ToggleSwitch({ checked, onChange, label }) {
         {/* Track */}
         <div
           className={`block w-10 h-5 rounded-full transition-colors duration-300 ${
-            checked
-              ? 'bg-gradient-to-r from-emerald-400 to-emerald-500 shadow-inner'
-              : 'bg-gray-300 group-hover:bg-gray-400'
+            checked ? 'bg-[#111111]' : 'bg-gray-200 group-hover:bg-gray-300'
           }`}
         ></div>
         {/* Thumb */}
         <div
-          className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 ${
+          className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-300 ${
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         ></div>

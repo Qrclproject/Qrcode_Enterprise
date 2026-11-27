@@ -36,39 +36,42 @@ export default function Sidebar({ onCloseMobile }) {
     : menuItems.filter(item => permissions.includes(item.permission));
 
   const linkClass = ({ isActive }) =>
-    `flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2.5 text-sm font-medium rounded-lg transition-all duration-200 ${
+    `flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2.5 text-sm font-medium rounded-xl transition-all duration-200 ${
       isActive 
-        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white border border-orange-500 shadow-md shadow-orange-200' 
-        : 'text-gray-600 hover:bg-orange-50 hover:text-orange-700'
+        ? 'bg-[#111111] text-white shadow-sm' 
+        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
     }`;
 
   return (
     <aside
-      className={`${collapsed ? 'w-20' : 'w-60'} h-full bg-gradient-to-b from-white to-gray-50 border-r border-gray-200 flex flex-col z-20 shadow-md transition-all duration-300`}
+      className={`${collapsed ? 'w-20' : 'w-64'} h-full bg-white border-r border-gray-200 flex flex-col z-20 transition-all duration-300`}
     >
       {/* ─── Brand + Collapse Toggle ─────────────────────────── */}
-      <div className={`h-16 flex items-center border-b border-gray-200 bg-white/80 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
+      <div className={`h-16 flex items-center border-b border-gray-200 ${collapsed ? 'justify-center px-2' : 'justify-between px-6'}`}>
         {!collapsed && (
-          <img 
-            src="/logo.png" 
-            alt="QRCODE.NG" 
-            className="h-10 w-auto object-contain" 
-          />
+          <div className="flex items-center gap-2">
+            {/* Replace with your actual logo image if preferred */}
+            <img 
+              src="/logo.png" 
+              alt="QRCODE.NG" 
+              className="h-8 w-auto object-contain" 
+            />
+          </div>
         )}
         <button
           onClick={toggleCollapsed}
-          className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+          className="p-2 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
           title={collapsed ? 'Expand sidebar' : 'Minimise sidebar'}
         >
-          <i className={`fas ${collapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-sm`}></i>
+          <i className={`fas ${collapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-xs`}></i>
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-2 space-y-2 mt-2 overflow-y-auto">
+      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {visibleItems.length === 0 && !isAdmin && (
           <div className="text-xs text-gray-400 text-center py-4">
-            {collapsed ? '—' : 'No pages assigned. Contact admin.'}
+            {collapsed ? '—' : 'No pages assigned.'}
           </div>
         )}
         {visibleItems.map(item => (
@@ -80,29 +83,32 @@ export default function Sidebar({ onCloseMobile }) {
             end={item.to === '/'}
             title={collapsed ? item.label : undefined}
           >
-            <i className={`fas ${item.icon} ${collapsed ? 'text-lg' : 'w-4'}`}></i>
+            <i className={`fas ${item.icon} ${collapsed ? 'text-lg' : 'w-4 text-center text-[0.95em]'}`}></i>
             {!collapsed && <span>{item.label}</span>}
           </NavLink>
         ))}
+        
         {isAdmin && (
-          <NavLink
-            to="/settings"
-            className={linkClass}
-            onClick={onCloseMobile}
-            title={collapsed ? 'Settings' : undefined}
-          >
-            <i className={`fas fa-cog ${collapsed ? 'text-lg' : 'w-4'}`}></i>
-            {!collapsed && <span>Settings</span>}
-          </NavLink>
+          <div className="pt-2 mt-2 border-t border-gray-100">
+            <NavLink
+              to="/settings"
+              className={linkClass}
+              onClick={onCloseMobile}
+              title={collapsed ? 'Settings' : undefined}
+            >
+              <i className={`fas fa-cog ${collapsed ? 'text-lg' : 'w-4 text-center text-[0.95em]'}`}></i>
+              {!collapsed && <span>Settings</span>}
+            </NavLink>
+          </div>
         )}
       </nav>
 
       {/* API status */}
-      <div className="p-2 border-t border-gray-100">
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2'} text-xs text-gray-500 bg-gradient-to-r from-gray-50 to-white rounded-lg p-2.5 border border-gray-100`}>
-          <span className="w-2 h-2 rounded-full bg-green-500 pulse-dot"></span>
+      <div className="p-3 border-t border-gray-200">
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'} text-xs font-medium text-gray-500 bg-gray-50 rounded-xl p-3 border border-gray-100`}>
+          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
           {!collapsed && (
-            <span>API Connected • {user?.role === 'admin' ? 'Admin' : 'Agent'}</span>
+            <span className="truncate">API Connected</span>
           )}
         </div>
       </div>

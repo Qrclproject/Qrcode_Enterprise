@@ -1,8 +1,8 @@
 /* ====== Dashboard Global Helpers ====== */
 
-/* Subtle gradient for main content background */
+/* Subtle solid background for main content */
 .main-content-gradient {
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+  background-color: #f9fafb; /* Light gray standard SaaS background */
 }
 
 /* Glassy header */
@@ -12,25 +12,23 @@
   z-index: 20;
   backdrop-filter: blur(12px);
   background-color: rgba(255, 255, 255, 0.85);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  border-bottom: 1px solid #e5e7eb;
 }
 
-/* Sidebar gradient */
+/* Sidebar solid background */
 .sidebar-gradient {
-  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  background-color: #ffffff;
 }
 
-/* Gradient text utility */
+/* Clean text utility */
 .gradient-text {
-  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #111111;
+  font-weight: 700;
 }
 
-/* Soft card shadow (can be used if you don't want to use Tailwind shadow classes) */
+/* Soft card shadow */
 .soft-shadow {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
 }
 
 /* Hover lift */
@@ -39,7 +37,7 @@
 }
 .hover-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
 }
 
 /* Center content inside a flex/grid container */
@@ -50,10 +48,10 @@
 
 /* Responsive padding for main content */
 .main-content-padding {
-  padding: 24px 32px;
+  padding: 32px 40px;
 }
 @media (max-width: 768px) {
   .main-content-padding {
-    padding: 16px;
+    padding: 20px 16px;
   }
 }

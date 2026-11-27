@@ -12,37 +12,16 @@ import {
   renameCampaign,
 } from '../services/campaignService';
 
-// ─── Helper functions ─────────────────────────────────────────────
-const formatDuration = (seconds) => {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.ceil(seconds / 60)}m`;
-  if (seconds < 86400) {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.round((seconds % 3600) / 60);
-    return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  }
-  const d = Math.floor(seconds / 86400);
-  const h = Math.round((seconds % 86400) / 3600);
-  return h > 0 ? `${d}d ${h}h` : `${d}d`;
-};
-
 // ─── Improved Stat Card with icon ────────────────────────────────
-function StatsCard({ label, value, icon, color = 'gray' }) {
-  const colorClasses = {
-    green: 'bg-green-50 text-green-700 border-green-200',
-    red: 'bg-red-50 text-red-700 border-red-200',
-    orange: 'bg-orange-50 text-orange-700 border-orange-200',
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    gray: 'bg-white text-gray-800 border-gray-200',
-  };
+function StatsCard({ label, value, icon }) {
   return (
-    <div className={`rounded-xl border p-4 flex items-center gap-3 ${colorClasses[color] || colorClasses.gray}`}>
-      <div className="w-10 h-10 rounded-full bg-white/50 flex items-center justify-center">
-        <i className={`fas ${icon} text-lg`}></i>
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow group">
+      <div className="w-12 h-12 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center group-hover:bg-gray-100 transition-colors">
+        <i className={`fas ${icon} text-gray-900 text-lg`}></i>
       </div>
       <div>
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="text-2xl font-bold">{value}</p>
+        <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">{label}</p>
+        <p className="text-2xl font-bold text-gray-900 mt-0.5">{value}</p>
       </div>
     </div>
   );
@@ -51,17 +30,17 @@ function StatsCard({ label, value, icon, color = 'gray' }) {
 // ─── Status badge component ──────────────────────────────────────
 function StatusBadge({ status }) {
   const statusMap = {
-    completed: 'bg-green-100 text-green-700',
-    delivered: 'bg-green-100 text-green-700',
-    scheduled: 'bg-blue-100 text-blue-700',
-    failed: 'bg-red-100 text-red-700',
-    cancelled: 'bg-gray-100 text-gray-600',
-    sending: 'bg-yellow-100 text-yellow-700',
-    draft: 'bg-gray-100 text-gray-600',
+    completed: 'bg-[#111111] text-white border-transparent',
+    delivered: 'bg-[#111111] text-white border-transparent',
+    scheduled: 'bg-gray-100 text-gray-800 border-gray-200',
+    failed: 'bg-red-50 text-red-600 border-red-200',
+    cancelled: 'bg-gray-50 text-gray-500 border-gray-200',
+    sending: 'bg-gray-200 text-gray-800 border-gray-300',
+    draft: 'bg-gray-50 text-gray-600 border-gray-200',
   };
   const label = status === 'completed' ? 'Delivered' : status.charAt(0).toUpperCase() + status.slice(1);
   return (
-    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusMap[status] || 'bg-gray-100 text-gray-600'}`}>
+    <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold border ${statusMap[status] || 'bg-gray-100 text-gray-600'}`}>
       {label}
     </span>
   );
@@ -142,24 +121,11 @@ export default function SentHistoryPage() {
       await deleteAllCampaigns();
       showToast('success', 'All Deleted', 'All campaigns and QR images have been removed.');
       setPage(1);
-      setTimeout(() => {
-        fetchCampaigns();
-      }, 100);
+      setTimeout(() => { fetchCampaigns(); }, 100);
     } catch (err) {
       showToast('error', 'Delete all failed', err.response?.data?.message || err.message);
     }
     setDeleteAllModalOpen(false);
-  };
-
-  // ─── Retry failed messages ─────────────────────────────────────
-  const retryAllFailed = async (campaign) => {
-    try {
-      await retryFailedMessages(campaign._id);
-      showToast('success', 'Retry started', 'Retrying all failed messages...');
-      fetchCampaigns();
-    } catch (err) {
-      showToast('error', 'Retry failed', err.message);
-    }
   };
 
   // ─── Open campaign in builder for editing ──────────────────────
@@ -192,7 +158,7 @@ export default function SentHistoryPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <i className="fas fa-spinner fa-pulse text-3xl text-gray-400"></i>
+        <i className="fas fa-circle-notch fa-spin text-3xl text-gray-400"></i>
       </div>
     );
   }
@@ -201,30 +167,30 @@ export default function SentHistoryPage() {
     <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header & Filters */}
-        <div className="flex flex-wrap justify-between items-center gap-4">
+        <div className="flex flex-wrap justify-between items-end gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-800 flex items-center gap-3">
-              <span className="bg-orange-100 text-orange-600 p-2 rounded-lg">
+            <h1 className="text-2xl font-extrabold text-gray-900 flex items-center gap-3 tracking-tight">
+              <span className="bg-gray-100 text-gray-900 p-2.5 rounded-xl border border-gray-200">
                 <i className="fas fa-history"></i>
               </span>
               Sent History
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              View, edit, retry failures, and resend campaigns with full control.
+            <p className="text-sm text-gray-500 mt-2">
+              View, edit, retry failures, and resend campaigns.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <input
               type="text"
               placeholder="Search campaigns..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border border-gray-200 rounded-xl px-4 py-2 text-xs w-56 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition"
+              className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm w-64 focus:border-black focus:ring-2 focus:ring-black/5 outline-none transition-all bg-white"
             />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition"
+              className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:border-black focus:ring-2 focus:ring-black/5 outline-none transition-all bg-white"
             >
               <option value="all">All Status</option>
               <option value="completed">Delivered</option>
@@ -235,9 +201,9 @@ export default function SentHistoryPage() {
             {totalCount > 0 && (
               <button
                 onClick={() => setDeleteAllModalOpen(true)}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                className="bg-white border border-gray-200 text-red-600 hover:bg-red-50 hover:border-red-200 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2"
               >
-                <i className="fas fa-trash-alt mr-1"></i> Delete All
+                <i className="fas fa-trash-alt"></i> Delete All
               </button>
             )}
           </div>
@@ -245,35 +211,35 @@ export default function SentHistoryPage() {
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatsCard label="Total Campaigns" value={totalCount} icon="fa-inbox" color="blue" />
-          <StatsCard label="Delivered" value={campaigns.filter(c => c.status === 'completed').length} icon="fa-check-circle" color="green" />
-          <StatsCard label="Failed" value={campaigns.filter(c => c.status === 'failed').length} icon="fa-exclamation-circle" color="red" />
-          <StatsCard label="Scheduled" value={campaigns.filter(c => c.status === 'scheduled').length} icon="fa-clock" color="orange" />
+          <StatsCard label="Total Campaigns" value={totalCount} icon="fa-inbox" />
+          <StatsCard label="Delivered" value={campaigns.filter(c => c.status === 'completed').length} icon="fa-check-circle" />
+          <StatsCard label="Failed" value={campaigns.filter(c => c.status === 'failed').length} icon="fa-exclamation-circle" />
+          <StatsCard label="Scheduled" value={campaigns.filter(c => c.status === 'scheduled').length} icon="fa-clock" />
         </div>
 
         {/* Campaign Table */}
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm text-left whitespace-nowrap">
-              <thead className="bg-gray-50 text-gray-500 font-semibold border-b">
+              <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
                 <tr>
-                  <th className="px-5 py-3">Campaign</th>
-                  <th className="px-5 py-3">Template</th>
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3">Recipients</th>
-                  <th className="px-5 py-3">Delivered</th>
-                  <th className="px-5 py-3">Failed</th>
-                  <th className="px-5 py-3">Success Rate</th>
-                  <th className="px-5 py-3">Batch Info</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-5 py-4">Campaign</th>
+                  <th className="px-5 py-4">Template</th>
+                  <th className="px-5 py-4">Date</th>
+                  <th className="px-5 py-4">Recipients</th>
+                  <th className="px-5 py-4">Delivered</th>
+                  <th className="px-5 py-4">Failed</th>
+                  <th className="px-5 py-4">Success Rate</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {campaigns.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="px-5 py-8 text-center text-gray-400">
-                      No campaigns found.
+                    <td colSpan="9" className="px-5 py-12 text-center text-gray-400">
+                      <i className="fas fa-inbox text-4xl mb-3 block text-gray-300"></i>
+                      <p className="font-medium">No campaigns found.</p>
                     </td>
                   </tr>
                 ) : (
@@ -282,52 +248,48 @@ export default function SentHistoryPage() {
                     const delivered = c.delivered || 0;
                     const failed = c.failed || 0;
                     const successRate = recipCount > 0 ? Math.round((delivered / recipCount) * 100) : 0;
-                    const batchInfo = `${c.batchSize || '?'} msgs · ${c.waitValue || '?'} ${c.waitUnit || 'min'}`;
 
                     return (
-                      <tr key={c._id} className="hover:bg-gray-50 transition">
-                        <td className="px-5 py-4 font-medium">{c.name}</td>
+                      <tr key={c._id} className="hover:bg-gray-50/80 transition-colors group">
+                        <td className="px-5 py-4 font-semibold text-gray-900">{c.name}</td>
                         <td className="px-5 py-4 text-gray-600">{c.templateName || c.template || '—'}</td>
-                        <td className="px-5 py-4 text-gray-500 text-xs">
-                          {new Date(c.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-5 py-4">{recipCount}</td>
-                        <td className="px-5 py-4 text-green-600 font-medium">{delivered}</td>
-                        <td className="px-5 py-4 text-red-600 font-medium">{failed}</td>
+                        <td className="px-5 py-4 text-gray-500 text-xs">{new Date(c.createdAt).toLocaleDateString()}</td>
+                        <td className="px-5 py-4 text-gray-800 font-medium">{recipCount}</td>
+                        <td className="px-5 py-4 text-gray-900 font-medium">{delivered}</td>
+                        <td className="px-5 py-4 text-red-500 font-medium">{failed}</td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div className="w-16 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                               <div
-                                className={`h-full rounded-full ${successRate >= 80 ? 'bg-green-500' : successRate >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                                className={`h-full rounded-full ${successRate >= 80 ? 'bg-black' : successRate >= 50 ? 'bg-gray-500' : 'bg-red-400'}`}
                                 style={{ width: `${successRate}%` }}
                               ></div>
                             </div>
-                            <span className="text-xs text-gray-500">{successRate}%</span>
+                            <span className="text-xs text-gray-500 font-medium">{successRate}%</span>
                           </div>
                         </td>
-                        <td className="px-5 py-4 text-xs text-gray-500">{batchInfo}</td>
                         <td className="px-5 py-4">
                           <StatusBadge status={c.status} />
                         </td>
                         <td className="px-5 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => openRenameModal(c)}
-                              className="text-gray-400 hover:text-orange-600"
+                              className="text-gray-400 hover:text-gray-900 p-2 rounded-lg hover:bg-gray-200 transition-colors"
                               title="Rename campaign"
                             >
                               <i className="fas fa-pen"></i>
                             </button>
                             <button
                               onClick={() => openInCampaignBuilder(c)}
-                              className="text-gray-400 hover:text-indigo-600"
+                              className="text-gray-400 hover:text-gray-900 p-2 rounded-lg hover:bg-gray-200 transition-colors"
                               title="Edit & Resend"
                             >
                               <i className="fas fa-edit"></i>
                             </button>
                             <button
                               onClick={() => handleView(c._id)}
-                              className="text-gray-400 hover:text-blue-600"
+                              className="text-gray-400 hover:text-gray-900 p-2 rounded-lg hover:bg-gray-200 transition-colors"
                               title="View details"
                             >
                               <i className="fas fa-eye"></i>
@@ -337,7 +299,7 @@ export default function SentHistoryPage() {
                                 setSelectedCampaign(c);
                                 setDeleteModalOpen(true);
                               }}
-                              className="text-gray-400 hover:text-red-500"
+                              className="text-gray-400 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors"
                               title="Delete"
                             >
                               <i className="fas fa-trash-alt"></i>
@@ -354,23 +316,21 @@ export default function SentHistoryPage() {
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center justify-between px-5 py-3 bg-white border rounded-b-xl text-xs text-gray-500">
-          <span>
-            Page {page} of {totalPages} (total {totalCount} campaigns)
-          </span>
+        <div className="flex items-center justify-between px-5 py-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-500 shadow-sm">
+          <span>Page {page} of {totalPages} (total {totalCount} campaigns)</span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-3 py-1 border border-gray-200 rounded-lg bg-white hover:bg-gray-100 disabled:opacity-40 transition"
+              className="px-3 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 transition-colors font-medium"
             >
               <i className="fas fa-chevron-left"></i>
             </button>
-            <span className="font-medium">{page}</span>
+            <span className="font-medium text-gray-900">{page}</span>
             <button
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="px-3 py-1 border border-gray-200 rounded-lg bg-white hover:bg-gray-100 disabled:opacity-40 transition"
+              className="px-3 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 transition-colors font-medium"
             >
               <i className="fas fa-chevron-right"></i>
             </button>
@@ -380,17 +340,17 @@ export default function SentHistoryPage() {
 
       {/* ========== Rename Modal ========== */}
       <Modal isOpen={renameModalOpen} onClose={() => setRenameModalOpen(false)} title="Rename Campaign">
-        <div className="space-y-3">
+        <div className="space-y-4">
           <input
             type="text"
             value={newCampaignName}
             onChange={(e) => setNewCampaignName(e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:ring-1 focus:ring-orange-500 outline-none"
+            className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:border-black focus:ring-2 focus:ring-black/5 outline-none transition-all"
             placeholder="Enter new campaign name"
             autoFocus
             onKeyDown={(e) => e.key === 'Enter' && confirmRename()}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
             <Button variant="outline" onClick={() => setRenameModalOpen(false)}>Cancel</Button>
             <Button variant="primary" onClick={confirmRename}>Save</Button>
           </div>
@@ -400,7 +360,7 @@ export default function SentHistoryPage() {
       {/* Delete Confirmation (single) */}
       <Modal isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} title="Delete Campaign?">
         <p className="text-sm text-gray-500 mt-2">This will permanently delete the campaign and all associated QR images from MinIO. This action cannot be undone.</p>
-        <div className="flex justify-end gap-2 mt-5">
+        <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-gray-100">
           <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>Cancel</Button>
           <Button variant="danger" onClick={confirmDelete}>Delete</Button>
         </div>
@@ -409,11 +369,11 @@ export default function SentHistoryPage() {
       {/* Delete ALL Confirmation */}
       <Modal isOpen={deleteAllModalOpen} onClose={() => setDeleteAllModalOpen(false)} title="Delete ALL Campaigns?">
         <p className="text-sm text-gray-500 mt-2">
-          This will permanently delete <strong>all campaigns</strong> and all associated QR images from MinIO.
+          This will permanently delete <strong className="text-gray-900">all campaigns</strong> and all associated QR images from MinIO.
           This action is <span className="text-red-600 font-bold">irreversible</span> and cannot be undone.
         </p>
         <p className="text-xs text-gray-400 mt-2">{totalCount} campaign(s) will be deleted.</p>
-        <div className="flex justify-end gap-2 mt-5">
+        <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-gray-100">
           <Button variant="outline" onClick={() => setDeleteAllModalOpen(false)}>Cancel</Button>
           <Button variant="danger" onClick={confirmDeleteAll}>Delete All</Button>
         </div>

@@ -18,28 +18,28 @@ export default function PreviewPanel({
   headerImageUrl,
   includeHeaderImage,
   setIncludeHeaderImage,
-  quickReplies = [],          // 👈 new prop
+  quickReplies = [],          
 }) {
   return (
-    <div className="dashboard-panel p-4 bg-gradient-to-b from-gray-50 to-white">
-      <div className="panel-header flex justify-between">
+    <div className="dashboard-panel p-5 bg-white">
+      <div className="panel-header flex justify-between items-center">
         <div className="flex items-center gap-2">
           <div className="panel-badge">3</div> LIVE PREVIEW
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 bg-gray-50 rounded-lg p-1 border border-gray-200">
           <button
             onClick={onPrev}
-            className="text-gray-400 hover:text-gray-700 hover:bg-gray-100 text-xs px-1.5 py-0.5 rounded transition-colors"
+            className="text-gray-400 hover:text-gray-900 hover:bg-white text-xs px-2 py-1 rounded-md transition-colors"
             title="Previous recipient"
           >
             <i className="fas fa-chevron-left"></i>
           </button>
-          <span className="text-[10px] text-gray-500 font-mono">
+          <span className="text-xs text-gray-700 font-medium px-1">
             {currentIndex}/{total}
           </span>
           <button
             onClick={onNext}
-            className="text-gray-400 hover:text-gray-700 hover:bg-gray-100 text-xs px-1.5 py-0.5 rounded transition-colors"
+            className="text-gray-400 hover:text-gray-900 hover:bg-white text-xs px-2 py-1 rounded-md transition-colors"
             title="Next recipient"
           >
             <i className="fas fa-chevron-right"></i>
@@ -47,17 +47,17 @@ export default function PreviewPanel({
           <span className="text-gray-300 mx-1">|</span>
           <button
             onClick={() => onCycleVariant(-1)}
-            className="text-gray-400 hover:text-orange-600 hover:bg-orange-50 text-xs px-1.5 py-0.5 rounded transition-colors"
+            className="text-gray-400 hover:text-gray-900 hover:bg-white text-xs px-2 py-1 rounded-md transition-colors"
             title="Previous variant"
           >
             <i className="fas fa-sync-alt fa-rotate-270 text-[10px]"></i>
           </button>
-          <span className="text-[10px] text-orange-500 font-mono">
+          <span className="text-xs text-gray-900 font-semibold px-1">
             {variantLabel || 'V1'}
           </span>
           <button
             onClick={() => onCycleVariant(1)}
-            className="text-gray-400 hover:text-orange-600 hover:bg-orange-50 text-xs px-1.5 py-0.5 rounded transition-colors"
+            className="text-gray-400 hover:text-gray-900 hover:bg-white text-xs px-2 py-1 rounded-md transition-colors"
             title="Next variant"
           >
             <i className="fas fa-sync-alt fa-rotate-90 text-[10px]"></i>
@@ -66,8 +66,8 @@ export default function PreviewPanel({
       </div>
 
       {/* Toggle for Header Image */}
-      <div className="flex items-center justify-between mb-3 mt-2">
-        <span className="text-[10px] font-semibold text-gray-500 uppercase">
+      <div className="flex items-center justify-between mb-4 mt-2 bg-gray-50 p-3 rounded-xl border border-gray-100">
+        <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wide">
           Include Header Image
         </span>
         <ToggleSwitch checked={includeHeaderImage} onChange={setIncludeHeaderImage} />
@@ -89,17 +89,17 @@ export default function PreviewPanel({
 
       {/* Quick link to view the actual QR/composite image */}
       {showQR && qrUrl && !headerImageUrl && (
-        <div className="mt-2 text-center">
+        <div className="mt-4 text-center bg-gray-50 p-3 rounded-xl border border-gray-100">
           <a
             href={qrUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[10px] text-orange-500 underline hover:text-orange-700"
+            className="text-xs text-gray-900 font-semibold underline hover:text-black"
           >
-            <i className="fas fa-external-link-alt mr-1"></i>
+            <i className="fas fa-external-link-alt mr-1.5"></i>
             View generated QR image
           </a>
-          <div className="text-[9px] text-gray-400 mt-0.5 break-all">
+          <div className="text-[10px] text-gray-400 mt-1 break-all">
             {qrUrl.length > 60 ? qrUrl.slice(0, 60) + '…' : qrUrl}
           </div>
         </div>

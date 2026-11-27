@@ -62,22 +62,23 @@ export default function UploadPanel({ onReset, onFileParsed }) {
   });
 
   return (
-    <div className="dashboard-panel p-4">
+    <div className="dashboard-panel p-5">
       <div className="panel-header">
         <div className="panel-badge">1</div> UPLOAD CONTACT LIST
       </div>
       <div
+        {...getProps => getRootProps(getProps)}
         {...getRootProps()}
-        className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[160px] ${
+        className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[180px] ${
           isDragActive
-            ? 'border-blue-400 bg-gradient-to-br from-blue-50 to-indigo-50 shadow-md'
-            : 'border-blue-200 bg-gradient-to-br from-gray-50 to-white hover:border-blue-400 hover:from-blue-50/50 hover:to-indigo-50/50 shadow-sm'
+            ? 'border-black bg-gray-50'
+            : 'border-gray-300 bg-gray-50/50 hover:border-black hover:bg-gray-50'
         }`}
       >
         <input {...getInputProps()} />
-        <i className="fas fa-cloud-upload-alt text-4xl text-blue-300 mb-2"></i>
-        <p className="text-gray-600 font-medium text-xs">Drag & drop your Excel/CSV file here, or click to browse.</p>
-        <p className="text-gray-400 text-[10px] mt-2">You'll be able to edit the data before proceeding.</p>
+        <i className="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+        <p className="text-gray-900 font-semibold text-sm">Drag & drop your Excel/CSV file here, or click to browse.</p>
+        <p className="text-gray-500 text-xs mt-1.5">You'll be able to edit the data before proceeding.</p>
       </div>
     </div>
   );

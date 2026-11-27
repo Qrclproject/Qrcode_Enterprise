@@ -13,8 +13,6 @@ import {
 import { getTemplates } from '../services/templateService';
 import { getDesigns } from '../services/designService';
 
-console.log('[AddRecipientsPage v5] preview-before-submit enabled');
-
 export default function AddRecipientsPage() {
   const { campaignId } = useParams();
   const navigate = useNavigate();
@@ -34,13 +32,10 @@ export default function AddRecipientsPage() {
   const [progress, setProgress] = useState({ total: 0, completed: 0, status: 'pending', phase: 'none' });
   const pollingRef = useRef(null);
 
-  // ─── Preview state ────────────────────────────────────────
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [previewVariantPos, setPreviewVariantPos] = useState(0);
   const [previewIncludeHeader, setPreviewIncludeHeader] = useState(true);
-
-  // ─── Payload viewer ───────────────────────────────────────
   const [showPayload, setShowPayload] = useState(false);
 
   useEffect(() => {
@@ -135,27 +130,18 @@ export default function AddRecipientsPage() {
     setColumns(prev => prev.filter(c => c !== col));
   };
 
-  // ─────────────────────────────────────────────────────────
-  //   Template + mapping resolution for preview
-  // ─────────────────────────────────────────────────────────
-
-  // Which template is this campaign using? Try templateKey first, then templateId.
   const activeTemplateKey = campaign?.templateKey || campaign?.templateId || '';
   const activeTemplateDef = templateDefs[activeTemplateKey] || null;
 
-  // Merge campaign.mapping (stored) with local mapping state, local wins.
   const resolveColumnForPlaceholder = useCallback((num) => {
     const m = mapping || {};
-    // Local mapping might be { phone, qr, placeholders: {...} } OR flat { phone, qr, '1': '...' }
     if (m.placeholders && m.placeholders[num] !== undefined) return m.placeholders[num];
     if (m[num] !== undefined) return m[num];
-    // Fall back to campaign's stored mapping
     const cm = campaign?.mapping || {};
     if (cm[num] !== undefined) return cm[num];
     return null;
   }, [mapping, campaign]);
 
-  // Which variant indices can be previewed (active ones if defined, else all)
   const previewableVariantIndices = useMemo(() => {
     const all = activeTemplateDef?.variants || [];
     if (all.length === 0) return [];
@@ -166,28 +152,20 @@ export default function AddRecipientsPage() {
   }, [activeTemplateDef, campaign]);
 
   const previewVariantIdx = previewableVariantIndices[previewVariantPos] ?? 0;
-  const previewVariantLabel =
-    activeTemplateDef?.variants?.[previewVariantIdx]?.label || `V${previewVariantIdx + 1}`;
+  const previewVariantLabel = activeTemplateDef?.variants?.[previewVariantIdx]?.label || `V${previewVariantIdx + 1}`;
 
-  // Build the plain-text body for a given row + variant, resolving {{n}} placeholders
   const buildMessageBodyForRow = useCallback((row, variantIdx = 0) => {
     if (!activeTemplateDef) return '';
     const variant = activeTemplateDef.variants?.[variantIdx] || activeTemplateDef.variants?.[0];
     let body = variant?.body || '';
-
-    // Resolve {{1}}, {{2}}, ... using the merged mapping
     body = body.replace(/\{\{(\d+)\}\}/g, (match, num) => {
       const col = resolveColumnForPlaceholder(num);
-      if (col && row && row[col] !== undefined && row[col] !== null) {
-        return String(row[col]);
-      }
-      return match; // leave as-is so you can spot an unmapped placeholder
+      if (col && row && row[col] !== undefined && row[col] !== null) return String(row[col]);
+      return match;
     });
-
     return body;
   }, [activeTemplateDef, resolveColumnForPlaceholder]);
 
-  // HTML version for PreviewPanel
   const buildHtmlMessageForRow = useCallback((row, variantIdx = 0) => {
     let body = buildMessageBodyForRow(row, variantIdx);
     body = body.replace(/\*(.*?)\*/g, '<strong>$1</strong>');
@@ -195,36 +173,26 @@ export default function AddRecipientsPage() {
     return body;
   }, [buildMessageBodyForRow]);
 
-  // Plain text version with header image prefix (matches what WhatsApp will show)
   const buildRawMessageForRow = useCallback((row, variantIdx = 0) => {
     const body = buildMessageBodyForRow(row, variantIdx);
     const imageUrl = (previewIncludeHeader && campaign?.includeHeaderImage && campaign?.headerImageUrl) || '';
     return imageUrl ? `${imageUrl}\n\n${body}` : body;
   }, [buildMessageBodyForRow, previewIncludeHeader, campaign]);
 
-  // ─── Preview modal controls ───────────────────────────────
   const openPreviewForRow = (row) => {
     if (!parsedData || parsedData.length === 0) return;
     const idx = parsedData.indexOf(row);
     if (idx < 0) return;
     setPreviewIndex(idx);
     const active = campaign?.activeVariants || [];
-    const startPos = active.length > 0
-      ? Math.max(0, previewableVariantIndices.indexOf(active[0]))
-      : 0;
+    const startPos = active.length > 0 ? Math.max(0, previewableVariantIndices.indexOf(active[0])) : 0;
     setPreviewVariantPos(startPos >= 0 ? startPos : 0);
     setPreviewIncludeHeader(!!campaign?.includeHeaderImage);
     setShowPreviewModal(true);
   };
 
-  const previewPrevRecipient = () => {
-    if (!parsedData || parsedData.length === 0) return;
-    setPreviewIndex(i => (i - 1 + parsedData.length) % parsedData.length);
-  };
-  const previewNextRecipient = () => {
-    if (!parsedData || parsedData.length === 0) return;
-    setPreviewIndex(i => (i + 1) % parsedData.length);
-  };
+  const previewPrevRecipient = () => { if (parsedData) setPreviewIndex(i => (i - 1 + parsedData.length) % parsedData.length); };
+  const previewNextRecipient = () => { if (parsedData) setPreviewIndex(i => (i + 1) % parsedData.length); };
   const previewCycleVariant = (direction) => {
     if (previewableVariantIndices.length === 0) return;
     setPreviewVariantPos(pos => {
@@ -235,35 +203,23 @@ export default function AddRecipientsPage() {
     });
   };
 
-  // ─── What will be sent to the backend ─────────────────────
   const builtRecipients = useMemo(() => {
     if (!parsedData || !mapping.phone) return [];
-    return parsedData.map(row => ({
-      ...row,
-      phone: row[mapping.phone] || '',
-    }));
+    return parsedData.map(row => ({ ...row, phone: row[mapping.phone] || '' }));
   }, [parsedData, mapping]);
 
   const payloadPreview = useMemo(() => ({
-    recipients: builtRecipients.slice(0, 3), // first 3 for display
+    recipients: builtRecipients.slice(0, 3),
     options: { generateQr, sendNow },
     recipientCount: builtRecipients.length,
-    note: builtRecipients.length > 3
-      ? `...and ${builtRecipients.length - 3} more recipients`
-      : undefined,
+    note: builtRecipients.length > 3 ? `...and ${builtRecipients.length - 3} more recipients` : undefined,
   }), [builtRecipients, generateQr, sendNow]);
 
   const handleSubmit = async () => {
-    if (!parsedData || parsedData.length === 0) { showToast('warning', 'No data', 'Please upload a file.'); return; }
-    if (!mapping.phone) { showToast('warning', 'Missing phone column', 'Please select the phone column.'); return; }
+    if (!parsedData || parsedData.length === 0) return showToast('warning', 'No data', 'Please upload a file.');
+    if (!mapping.phone) return showToast('warning', 'Missing phone column', 'Please select the phone column.');
 
-    const recipients = parsedData.map(row => ({
-      ...row,
-      phone: row[mapping.phone] || '',
-    }));
-
-    console.log('[AddRecipientsPage v5] sending raw phone:', recipients[0]?.phone);
-
+    const recipients = parsedData.map(row => ({ ...row, phone: row[mapping.phone] || '' }));
     setIsSubmitting(true);
     try {
       await addRecipientsToCampaign(campaignId, recipients, { generateQr, sendNow });
@@ -303,9 +259,7 @@ export default function AddRecipientsPage() {
 
   useEffect(() => () => { if (pollingRef.current) clearInterval(pollingRef.current); }, []);
 
-  if (loading) {
-    return <div className="flex-1 flex items-center justify-center"><i className="fas fa-spinner fa-pulse text-3xl text-gray-400"></i></div>;
-  }
+  if (loading) return <div className="flex-1 flex items-center justify-center"><i className="fas fa-circle-notch fa-spin text-3xl text-gray-400"></i></div>;
 
   const previewRecipient = parsedData?.[previewIndex] || null;
 
@@ -313,73 +267,62 @@ export default function AddRecipientsPage() {
     <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-extrabold text-gray-800">Add Recipients to {campaign?.name}</h1>
-          <button onClick={() => navigate(-1)} className="text-sm text-gray-500 hover:text-gray-700">← Back</button>
+          <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Add Recipients to {campaign?.name}</h1>
+          <button onClick={() => navigate(-1)} className="text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors">← Back</button>
         </div>
 
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700">
-          <i className="fas fa-phone mr-1"></i>
-          <strong>Phone format:</strong>{' '}
-          {campaign?.autoAddCountryCode ? (
-            <>auto-add country code <code className="bg-white px-1 rounded">+{campaign?.defaultCountryCode || '234'}</code></>
-          ) : (
-            <>numbers will be stored exactly as submitted (no country code added)</>
-          )}
-          . Change this in the original campaign's settings if needed.
+        <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 text-sm text-blue-800 flex items-start gap-3 shadow-sm">
+          <i className="fas fa-info-circle mt-0.5 text-blue-500"></i>
+          <div>
+            <strong>Phone format:</strong>{' '}
+            {campaign?.autoAddCountryCode ? (
+              <>auto-add country code <code className="bg-white border border-blue-200 px-1.5 py-0.5 rounded text-xs font-mono">+{campaign?.defaultCountryCode || '234'}</code></>
+            ) : (
+              <>numbers will be stored exactly as submitted (no country code added)</>
+            )}
+            . Change this in the original campaign's settings if needed.
+          </div>
         </div>
 
         <UploadPanel onFileParsed={handleFileParsed} />
 
         {parsedData && (
           <>
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-              <div className="flex justify-between items-center mb-3">
-                <h2 className="text-sm font-bold text-gray-700">Review & Edit Sheet</h2>
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-base font-bold text-gray-900">Review & Edit Sheet</h2>
                 <div className="flex gap-2">
-                  <button onClick={addRow} className="text-xs bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600">+ Add Row</button>
-                  <button onClick={addColumn} className="text-xs bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600">+ Add Column</button>
+                  <button onClick={addRow} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-1.5 rounded-lg font-semibold hover:bg-gray-50 transition-colors shadow-sm">+ Row</button>
+                  <button onClick={addColumn} className="text-xs bg-white border border-gray-200 text-gray-700 px-3 py-1.5 rounded-lg font-semibold hover:bg-gray-50 transition-colors shadow-sm">+ Column</button>
                 </div>
               </div>
-              <div className="overflow-x-auto max-h-96">
-                <table className="min-w-full text-xs">
-                  <thead className="bg-gray-50">
+              <div className="overflow-x-auto max-h-96 rounded-xl border border-gray-200">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
                     <tr>
-                      <th className="px-2 py-2 text-left">#</th>
+                      <th className="px-3 py-2 text-left text-xs font-bold text-gray-500 w-10">#</th>
                       {columns.map(col => (
-                        <th key={col} className="px-2 py-2 text-left group relative">
-                          <input type="text" defaultValue={col} onBlur={(e) => renameColumn(col, e.target.value)}
-                            className="bg-transparent border-none outline-none font-semibold text-gray-600 w-24" />
-                          <button onClick={() => deleteColumn(col)} className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 ml-1" title="Delete column">
-                            <i className="fas fa-times text-[10px]"></i>
-                          </button>
+                        <th key={col} className="px-3 py-2 text-left group relative">
+                          <input type="text" defaultValue={col} onBlur={(e) => renameColumn(col, e.target.value)} className="bg-transparent border-none outline-none font-bold text-gray-700 w-24 focus:bg-white focus:ring-2 focus:ring-black/5 rounded p-1 transition-all" />
+                          <button onClick={() => deleteColumn(col)} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 ml-1 p-1 rounded transition-colors" title="Delete column"><i className="fas fa-times text-[10px]"></i></button>
                         </th>
                       ))}
-                      <th className="px-2 py-2 text-left">Actions</th>
+                      <th className="px-3 py-2 text-left text-xs font-bold text-gray-500 w-16">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {parsedData.map((row, rowIdx) => (
-                      <tr key={rowIdx} className="hover:bg-gray-50">
-                        <td className="px-2 py-1 text-gray-400">{rowIdx + 1}</td>
+                      <tr key={rowIdx} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="px-3 py-1.5 text-gray-400 text-xs font-medium">{rowIdx + 1}</td>
                         {columns.map(col => (
-                          <td key={col} className="px-2 py-1">
-                            <input type="text" value={row[col] || ''} onChange={(e) => handleCellChange(rowIdx, col, e.target.value)}
-                              className="w-full border border-gray-200 rounded px-2 py-1 text-xs" />
+                          <td key={col} className="px-3 py-1.5">
+                            <input type="text" value={row[col] || ''} onChange={(e) => handleCellChange(rowIdx, col, e.target.value)} className="w-full border border-gray-200 rounded-lg px-2 py-1 text-sm focus:border-black focus:ring-2 focus:ring-black/5 outline-none transition-all bg-transparent hover:bg-gray-50 focus:bg-white" />
                           </td>
                         ))}
-                        <td className="px-2 py-1">
-                          <div className="flex items-center gap-1">
-                            {/* 👇 NEW: Preview button per row */}
-                            <button
-                              onClick={() => openPreviewForRow(row)}
-                              className="text-indigo-500 hover:text-indigo-700"
-                              title="Preview message for this recipient"
-                            >
-                              <i className="fas fa-eye"></i>
-                            </button>
-                            <button onClick={() => deleteRow(rowIdx)} className="text-red-400 hover:text-red-600" title="Delete row">
-                              <i className="fas fa-trash"></i>
-                            </button>
+                        <td className="px-3 py-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <button onClick={() => openPreviewForRow(row)} className="text-gray-400 hover:text-gray-900 p-1.5 rounded-lg hover:bg-gray-200 transition-colors" title="Preview"><i className="fas fa-eye"></i></button>
+                            <button onClick={() => deleteRow(rowIdx)} className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors" title="Delete row"><i className="fas fa-trash"></i></button>
                           </div>
                         </td>
                       </tr>
@@ -398,98 +341,61 @@ export default function AddRecipientsPage() {
               qrDataFields={[]} textOverlayPlaceholders={[]} showQrFields={false}
             />
 
-            <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm space-y-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={generateQr} onChange={(e) => setGenerateQr(e.target.checked)} />
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
+              <label className="flex items-center gap-3 text-sm font-medium text-gray-800 cursor-pointer">
+                <input type="checkbox" checked={generateQr} onChange={(e) => setGenerateQr(e.target.checked)} className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black" />
                 Generate QR codes for new recipients
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} />
+              <label className="flex items-center gap-3 text-sm font-medium text-gray-800 cursor-pointer">
+                <input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black" />
                 Send WhatsApp message to new recipients now
               </label>
             </div>
 
-            {/* 👇 NEW: Preview bar — shown before submit */}
             {activeTemplateDef && (
-              <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-indigo-600">
-                    <i className="fas fa-eye"></i>
+              <div className="bg-gradient-to-r from-gray-50 to-white border border-gray-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-[#111111] shadow-sm flex items-center justify-center text-white">
+                    <i className="fas fa-eye text-lg"></i>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-indigo-800">See what will be sent</p>
-                    <p className="text-xs text-indigo-600">
-                      Preview the WhatsApp message for any recipient before adding them.
-                    </p>
+                    <p className="text-sm font-bold text-gray-900">See what will be sent</p>
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">Preview the WhatsApp message for any recipient before adding them.</p>
                   </div>
                 </div>
-                <button
-                  onClick={() => openPreviewForRow(parsedData[0])}
-                  className="text-xs bg-white text-indigo-700 border border-indigo-300 px-3 py-2 rounded-lg hover:bg-indigo-50 font-semibold transition"
-                >
-                  <i className="fas fa-play mr-1"></i> Open Preview
+                <button onClick={() => openPreviewForRow(parsedData[0])} className="text-xs bg-white text-gray-900 border border-gray-200 px-4 py-2.5 rounded-xl hover:bg-gray-50 font-bold transition-colors shadow-sm">
+                  <i className="fas fa-play mr-1.5 text-[10px]"></i> Open Preview
                 </button>
               </div>
             )}
 
-            {/* 👇 NEW: Payload viewer (collapsible) */}
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-              <button
-                onClick={() => setShowPayload(!showPayload)}
-                className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
-              >
-                <span className="flex items-center gap-2">
-                  <i className="fas fa-code text-gray-400"></i>
-                  Payload preview ({builtRecipients.length} recipient{builtRecipients.length === 1 ? '' : 's'})
-                </span>
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <button onClick={() => setShowPayload(!showPayload)} className="w-full flex items-center justify-between px-5 py-4 text-sm font-bold text-gray-900 hover:bg-gray-50 transition-colors">
+                <span className="flex items-center gap-2"><i className="fas fa-code text-gray-400"></i> Payload preview ({builtRecipients.length} recipient{builtRecipients.length === 1 ? '' : 's'})</span>
                 <i className={`fas fa-chevron-${showPayload ? 'up' : 'down'} text-xs text-gray-400`}></i>
               </button>
               {showPayload && (
-                <div className="border-t border-gray-100 bg-gray-50 p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
-                      POST /campaigns/{campaignId}/recipients
-                    </span>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(JSON.stringify(payloadPreview, null, 2));
-                        showToast('success', 'Copied', 'Payload copied to clipboard.');
-                      }}
-                      className="text-[10px] text-gray-500 hover:text-gray-700"
-                    >
-                      <i className="fas fa-copy mr-1"></i> Copy
-                    </button>
+                <div className="border-t border-gray-100 bg-gray-50 p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">POST /campaigns/{campaignId}/recipients</span>
+                    <button onClick={() => { navigator.clipboard.writeText(JSON.stringify(payloadPreview, null, 2)); showToast('success', 'Copied', 'Payload copied to clipboard.'); }} className="text-[10px] font-bold text-gray-500 hover:text-gray-900 transition-colors bg-white border border-gray-200 px-2 py-1 rounded-md"><i className="fas fa-copy mr-1"></i> Copy</button>
                   </div>
-                  <pre className="text-[11px] text-gray-700 font-mono bg-white border border-gray-200 rounded-lg p-3 overflow-x-auto max-h-64">
-{JSON.stringify(payloadPreview, null, 2)}
-                  </pre>
-                  <p className="text-[10px] text-gray-400 mt-2">
-                    Only the first 3 recipients shown. The full payload contains all {builtRecipients.length}.
-                  </p>
+                  <pre className="text-xs text-gray-700 font-mono bg-white border border-gray-200 rounded-xl p-4 overflow-x-auto max-h-64 shadow-inner">{JSON.stringify(payloadPreview, null, 2)}</pre>
+                  <p className="text-[10px] text-gray-400 mt-2 font-medium">Only the first 3 recipients shown. The full payload contains all {builtRecipients.length}.</p>
                 </div>
               )}
             </div>
 
             {isSubmitting && (
-              <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-                <ProgressBar value={progress.completed} max={progress.total || 1}
-                  label={progress.phase === 'qr' ? 'Generating QR codes...' : progress.phase === 'sending' ? 'Sending messages...' : 'Processing...'} />
-                <p className="text-xs text-gray-500 mt-2 text-center">{progress.completed} of {progress.total} processed</p>
+              <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                <ProgressBar value={progress.completed} max={progress.total || 1} label={progress.phase === 'qr' ? 'Generating QR codes...' : progress.phase === 'sending' ? 'Sending messages...' : 'Processing...'} />
+                <p className="text-xs text-gray-500 mt-3 text-center font-medium">{progress.completed} of {progress.total} processed</p>
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => openPreviewForRow(parsedData[0])}
-                disabled={!activeTemplateDef || !mapping.phone}
-                className="border border-indigo-300 text-indigo-700 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                title={
-                  !activeTemplateDef ? 'No template loaded for this campaign'
-                  : !mapping.phone ? 'Select a phone column first'
-                  : 'Preview the message before submitting'
-                }
-              >
-                <i className="fas fa-eye mr-1"></i> Preview
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => openPreviewForRow(parsedData[0])} disabled={!activeTemplateDef || !mapping.phone} className="border border-gray-200 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm" title={!activeTemplateDef ? 'No template loaded for this campaign' : !mapping.phone ? 'Select a phone column first' : 'Preview the message before submitting'}>
+                <i className="fas fa-eye mr-1.5"></i> Preview
               </button>
               <Button variant="primary" onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? 'Processing...' : 'Add Recipients'}
@@ -499,17 +405,11 @@ export default function AddRecipientsPage() {
         )}
       </div>
 
-      {/* 👇 NEW: Preview Modal */}
-      <Modal
-        isOpen={showPreviewModal}
-        onClose={() => setShowPreviewModal(false)}
-        title="Message Preview"
-        size="max-w-md"
-      >
+      <Modal isOpen={showPreviewModal} onClose={() => setShowPreviewModal(false)} title="Message Preview" size="max-w-md">
         {activeTemplateDef && previewRecipient ? (
-          <div className="space-y-3">
-            <div className="text-xs text-gray-500 -mt-1">
-              What <span className="font-semibold text-gray-700">{previewRecipient[mapping.placeholders?.['1'] || mapping['1']] || previewRecipient[mapping.phone] || `row ${previewIndex + 1}`}</span> will receive.
+          <div className="space-y-4">
+            <div className="text-xs text-gray-500 bg-gray-50 p-3 rounded-xl border border-gray-100 font-medium">
+              What <span className="font-bold text-gray-900">{previewRecipient[mapping.placeholders?.['1'] || mapping['1']] || previewRecipient[mapping.phone] || `row ${previewIndex + 1}`}</span> will receive.
               Use the arrows to flip through rows and variants.
             </div>
 
@@ -540,26 +440,17 @@ export default function AddRecipientsPage() {
               quickReplies={activeTemplateDef.quickReplies || []}
             />
 
-            {/* Raw-text preview — exactly what WhatsApp will receive */}
-            <details className="bg-gray-50 border border-gray-200 rounded-lg p-3">
-              <summary className="text-xs font-semibold text-gray-600 cursor-pointer">
-                Show raw message text (as WhatsApp will receive)
-              </summary>
-              <pre className="mt-2 text-[11px] text-gray-700 font-mono bg-white border border-gray-200 rounded p-2 overflow-x-auto whitespace-pre-wrap">
-{buildRawMessageForRow(previewRecipient, previewVariantIdx)}
-              </pre>
+            <details className="bg-gray-50 border border-gray-200 rounded-xl p-4 group">
+              <summary className="text-xs font-bold text-gray-700 cursor-pointer select-none">Show raw message text (as WhatsApp will receive)</summary>
+              <pre className="mt-3 text-[11px] text-gray-700 font-mono bg-white border border-gray-200 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">{buildRawMessageForRow(previewRecipient, previewVariantIdx)}</pre>
             </details>
 
-            <div className="flex justify-end pt-2 border-t border-gray-100">
+            <div className="flex justify-end pt-4 border-t border-gray-100">
               <Button variant="outline" onClick={() => setShowPreviewModal(false)}>Close</Button>
             </div>
           </div>
         ) : (
-          <div className="py-6 text-center text-sm text-gray-500">
-            {!activeTemplateDef
-              ? 'Template not loaded for this campaign.'
-              : 'No recipients available to preview.'}
-          </div>
+          <div className="py-8 text-center text-sm text-gray-500 font-medium">{!activeTemplateDef ? 'Template not loaded for this campaign.' : 'No recipients available to preview.'}</div>
         )}
       </Modal>
     </div>

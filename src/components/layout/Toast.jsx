@@ -16,26 +16,26 @@ export function ToastProvider({ children }) {
       {children}
       {toast && (
         <div
-          className={`fixed top-5 right-5 px-5 py-3 rounded-xl shadow-2xl transform transition-transform z-50 flex items-center gap-3 max-w-sm slide-in border ${
+          className={`fixed top-6 right-6 px-4 py-3.5 rounded-xl shadow-xl border bg-white transform transition-transform z-50 flex items-start gap-3 max-w-sm slide-in ${
             toast.type === 'error'
-              ? 'bg-gradient-to-r from-red-500 to-red-600 border-red-400'
+              ? 'border-red-100 border-l-4 border-l-red-500'
               : toast.type === 'warning'
-              ? 'bg-gradient-to-r from-amber-500 to-amber-600 border-amber-400'
-              : 'bg-gradient-to-r from-emerald-500 to-emerald-600 border-emerald-400'
+              ? 'border-amber-100 border-l-4 border-l-amber-500'
+              : 'border-emerald-100 border-l-4 border-l-emerald-500'
           }`}
         >
           <i
             className={`${
               toast.type === 'error'
-                ? 'fas fa-exclamation-circle text-white'
+                ? 'fas fa-exclamation-circle text-red-500'
                 : toast.type === 'warning'
-                ? 'fas fa-exclamation-triangle text-white'
-                : 'fas fa-check-circle text-white'
-            } text-xl`}
+                ? 'fas fa-exclamation-triangle text-amber-500'
+                : 'fas fa-check-circle text-emerald-500'
+            } text-lg mt-0.5`}
           ></i>
-          <div className="text-white">
-            <h4 className="font-bold text-sm">{toast.title}</h4>
-            <p className="text-xs text-white/90">{toast.msg}</p>
+          <div className="flex-1">
+            <h4 className="font-bold text-sm text-gray-900 tracking-tight">{toast.title}</h4>
+            <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{toast.msg}</p>
           </div>
         </div>
       )}

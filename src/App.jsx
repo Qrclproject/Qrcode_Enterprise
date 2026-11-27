@@ -49,7 +49,8 @@ export default function App() {
               path="/*"
               element={
                 <ProtectedRoute>
-                  <div className="flex h-screen overflow-hidden text-gray-800">
+                  <div className="flex h-screen overflow-hidden text-gray-900 bg-gray-50 font-sans">
+                    {/* Sidebar Wrapper */}
                     <div
                       className={`fixed inset-y-0 left-0 z-30 transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 ${
                         mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
@@ -57,12 +58,16 @@ export default function App() {
                     >
                       <Sidebar onCloseMobile={() => setMobileMenuOpen(false)} />
                     </div>
+
+                    {/* Mobile Overlay */}
                     {mobileMenuOpen && (
                       <div
-                        className="fixed inset-0 bg-black/50 z-20 lg:hidden"
+                        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-20 lg:hidden transition-opacity"
                         onClick={() => setMobileMenuOpen(false)}
                       />
                     )}
+
+                    {/* Main Content Area */}
                     <main className="flex-1 flex flex-col h-screen overflow-hidden main-content-gradient">
                       <Header onToggleMobileMenu={toggleMobileMenu} />
                       <div className="flex-1 overflow-y-auto main-content-padding">

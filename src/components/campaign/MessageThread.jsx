@@ -13,19 +13,19 @@ const MessageBubble = memo(({ msg }) => {
   return (
     <div className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'} items-end gap-2`}>
       {!isOutgoing && (
-        <div className="w-6 h-6 rounded-full bg-gray-300 flex-shrink-0 flex items-center justify-center text-[10px] text-white">
+        <div className="w-7 h-7 rounded-full bg-gray-100 border border-gray-200 flex-shrink-0 flex items-center justify-center text-xs text-gray-600 font-semibold">
           C
         </div>
       )}
       <div
-        className={`max-w-[80%] px-4 py-2 rounded-2xl shadow-sm ${
+        className={`max-w-[80%] px-4 py-2.5 rounded-2xl shadow-sm ${
           isOutgoing
-            ? 'bg-emerald-600 text-white rounded-br-sm'
-            : 'bg-white text-gray-800 border border-gray-200 rounded-bl-sm'
+            ? 'bg-[#111111] text-white rounded-br-sm'
+            : 'bg-white text-gray-900 border border-gray-200 rounded-bl-sm'
         }`}
       >
         {msg.mediaUrl && (
-          <div className="mb-1 -mx-2 -mt-2 rounded-t-2xl overflow-hidden">
+          <div className="mb-2 -mx-2 -mt-2 rounded-t-2xl overflow-hidden">
             <img
               src={msg.mediaUrl}
               alt="media"
@@ -37,18 +37,18 @@ const MessageBubble = memo(({ msg }) => {
             />
           </div>
         )}
-        {msg.body && <p className="whitespace-pre-wrap break-words">{msg.body}</p>}
+        {msg.body && <p className="whitespace-pre-wrap break-words text-sm">{msg.body}</p>}
         <div
-          className={`text-[10px] mt-1 flex items-center gap-1 ${
-            isOutgoing ? 'text-emerald-100' : 'text-gray-400'
+          className={`text-[10px] mt-1.5 flex items-center gap-1 justify-end ${
+            isOutgoing ? 'text-gray-400' : 'text-gray-400'
           }`}
         >
           {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          {isOutgoing && <i className="fas fa-check-double text-[9px]"></i>}
+          {isOutgoing && <i className="fas fa-check-double text-[10px]"></i>}
         </div>
       </div>
       {isOutgoing && (
-        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex-shrink-0 flex items-center justify-center text-[10px] text-white">
+        <div className="w-7 h-7 rounded-full bg-gray-900 flex-shrink-0 flex items-center justify-center text-xs text-white font-semibold shadow-sm">
           B
         </div>
       )}
@@ -98,7 +98,6 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
     const textToSend = newMessage.trim();
     if (!textToSend || sending) return;
     
-    // Clear input immediately and set sending state
     setNewMessage('');
     setSending(true);
     try {
@@ -106,7 +105,6 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
       await fetchMessages();
     } catch (err) {
       toast?.error?.(err.message || 'Failed to send message');
-      // Optionally restore the message if failed? We'll keep it cleared per request.
     } finally {
       setSending(false);
     }
@@ -127,7 +125,6 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
   const handleSendImage = async () => {
     if (!selectedFile || sendingImage || uploadingImage) return;
 
-    // Clear the selected file/preview immediately
     const fileToSend = selectedFile;
     setSelectedFile(null);
     setPreviewUrl(null);
@@ -151,7 +148,6 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
     }
   };
 
-  // Group messages by date for separators
   const groupedMessages = [];
   let lastDate = null;
   const visibleMessages = messages.slice(-visibleCount);
@@ -165,22 +161,22 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
   });
 
   return (
-    <div className="message-thread bg-gradient-to-b from-gray-50 to-white rounded-xl overflow-hidden flex flex-col">
+    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-full">
       {/* Header */}
       {showHeader && (
-        <div className="px-4 py-3 border-b border-gray-200 bg-white flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold">
+        <div className="px-4 py-3 border-b border-gray-100 bg-white flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center font-bold text-gray-800">
             {phone ? phone.charAt(0) : 'C'}
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-semibold text-gray-800 truncate">
+            <h3 className="text-sm font-bold text-gray-900 truncate">
               {phone ? `+${phone}` : 'All Messages'}
             </h3>
-            <p className="text-xs text-gray-400">WhatsApp Conversation</p>
+            <p className="text-xs text-gray-500">WhatsApp Conversation</p>
           </div>
           <button
             onClick={fetchMessages}
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-400"
+            className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-900 transition-colors"
             title="Refresh messages"
           >
             <i className="fas fa-sync-alt text-sm"></i>
@@ -189,12 +185,12 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
       )}
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-[300px] max-h-[55vh]">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gray-50/50 min-h-[300px] max-h-[55vh]">
         {messages.length > visibleCount && (
           <div className="text-center">
             <button
               onClick={() => setVisibleCount(prev => prev + 50)}
-              className="text-xs text-emerald-600 hover:underline"
+              className="text-xs text-gray-900 font-semibold hover:underline bg-white px-3 py-1.5 rounded-full border border-gray-200"
             >
               Load previous messages
             </button>
@@ -202,22 +198,22 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
         )}
         {loading && messages.length === 0 ? (
           <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+            <i className="fas fa-circle-notch fa-spin text-2xl text-gray-400"></i>
           </div>
         ) : error && messages.length === 0 ? (
-          <div className="text-center py-10 text-red-500 text-sm">Failed to load messages</div>
+          <div className="text-center py-10 text-red-500 text-sm font-medium">Failed to load messages</div>
         ) : groupedMessages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-gray-400">
-            <i className="fas fa-comments text-4xl mb-2"></i>
-            <p className="text-sm">No messages yet</p>
+            <i className="fas fa-comments text-4xl mb-2 text-gray-300"></i>
+            <p className="text-sm font-medium text-gray-900">No messages yet</p>
             <p className="text-xs mt-1">Start the conversation below</p>
           </div>
         ) : (
           groupedMessages.map((item, index) => {
             if (item.type === 'date') {
               return (
-                <div key={`date-${index}`} className="flex justify-center my-2">
-                  <span className="text-[10px] bg-gray-200/70 text-gray-600 px-3 py-1 rounded-full">
+                <div key={`date-${index}`} className="flex justify-center my-3">
+                  <span className="text-[10px] bg-gray-200/60 text-gray-600 font-medium px-3 py-1 rounded-full">
                     {new Date(item.date).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                   </span>
                 </div>
@@ -230,20 +226,19 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
 
       {/* Input area */}
       <div className="border-t border-gray-200 bg-white p-3">
-        {/* Selected image preview */}
         {previewUrl && (
-          <div className="mb-2 flex items-center gap-2 bg-gray-50 p-2 rounded-lg">
-            <img src={previewUrl} alt="Preview" className="w-16 h-16 object-cover rounded" />
+          <div className="mb-3 flex items-center gap-3 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
+            <img src={previewUrl} alt="Preview" className="w-14 h-14 object-cover rounded-lg" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium truncate">{selectedFile?.name}</p>
-              <p className="text-[10px] text-gray-400">Ready to send</p>
+              <p className="text-xs font-semibold text-gray-900 truncate">{selectedFile?.name}</p>
+              <p className="text-[10px] text-gray-500">Ready to send</p>
             </div>
             <button
               onClick={() => {
                 setSelectedFile(null);
                 setPreviewUrl(null);
               }}
-              className="text-red-500 hover:text-red-700 p-1"
+              className="text-gray-400 hover:text-red-500 p-1.5"
               title="Remove image"
             >
               <i className="fas fa-times-circle"></i>
@@ -251,7 +246,6 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
           </div>
         )}
 
-        {/* Text input */}
         <form onSubmit={handleSendText} className="flex items-end gap-2">
           <div className="flex-1 relative">
             <textarea
@@ -269,11 +263,11 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
                 }
               }}
               placeholder="Type a message..."
-              className="w-full resize-none border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none pr-10"
+              className="w-full resize-none border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-black/5 focus:border-black outline-none pr-10 bg-gray-50 focus:bg-white transition-all"
             />
             <label
               htmlFor="image-upload"
-              className="absolute right-2 bottom-2 text-gray-400 hover:text-emerald-600 cursor-pointer"
+              className="absolute right-2 bottom-2.5 text-gray-400 hover:text-gray-900 cursor-pointer p-1"
               title="Attach image"
             >
               <i className="fas fa-paperclip text-sm"></i>
@@ -290,19 +284,18 @@ export default function MessageThread({ campaignId, phone, showHeader = true }) 
           <button
             type="submit"
             disabled={sending || !newMessage.trim() || uploadingImage || sendingImage}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white p-2.5 rounded-full disabled:opacity-50 transition"
+            className="bg-[#111111] hover:bg-black text-white p-3 rounded-xl disabled:opacity-50 transition-all shadow-sm"
             title="Send message"
           >
-            {sending ? <i className="fas fa-spinner fa-spin text-sm"></i> : <i className="fas fa-paper-plane text-sm"></i>}
+            {sending ? <i className="fas fa-circle-notch fa-spin text-sm"></i> : <i className="fas fa-paper-plane text-sm"></i>}
           </button>
         </form>
 
-        {/* Send image button (if preview exists) */}
         {previewUrl && (
           <button
             onClick={handleSendImage}
             disabled={uploadingImage || sendingImage}
-            className="mt-2 w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-lg text-sm font-medium disabled:opacity-50 transition"
+            className="mt-2 w-full bg-white border border-gray-200 text-gray-900 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 transition-all"
           >
             {uploadingImage ? 'Uploading...' : sendingImage ? 'Sending...' : 'Send Image'}
           </button>
