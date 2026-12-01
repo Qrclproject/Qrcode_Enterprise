@@ -21,10 +21,31 @@ import {
 } from '../utils/formatters';
 
 // ────────────────────────────────────────────────────────────────
-//  Helpers — case/whitespace tolerant, mapping-aware
+//  Helpers — Highly robust to catch all CSV column variations
 // ────────────────────────────────────────────────────────────────
-const getRecipientName = (r, mapping) => getRecipientDisplayName(r, mapping);
 const getRecipientPhone = (r, mapping) => getRecipientDisplayPhone(r, mapping);
+const normalizePhone = (p) => (p || '').replace(/\D/g, '');
+
+const getRecipientName = (r, mapping) => {
+  if (!r) return 'Unknown';
+  
+  // 1. Check raw column names directly (handles "Attendee Names", "Full Name", etc.)
+  const rawName = 
+    r.name || 
+    r['Attendee Names'] || 
+    r['Attendee Name'] || 
+    r['Full Name'] || 
+    r['Name'] || 
+    r['attendeeName'];
+  if (rawName && rawName !== '—') return rawName;
+
+  // 2. Fallback to the formatter utility
+  const mappedName = getRecipientDisplayName(r, mapping);
+  if (mappedName && mappedName !== getRecipientPhone(r, mapping)) return mappedName;
+
+  // 3. Final fallback: show the phone number
+  return getRecipientPhone(r, mapping) || 'Unknown';
+};
 
 const StatBadge = memo(({ label, value, icon, subtitle }) => {
   return (
@@ -44,7 +65,7 @@ const StatBadge = memo(({ label, value, icon, subtitle }) => {
 const RecipientDetailModal = memo(({ recipient, onClose }) => {
   if (!recipient) return null;
   const fields = Object.entries(recipient).filter(
-    ([key]) => !['_id', 'qrUrl'].includes(key)
+    ([key]) => !['_id', 'qrUrl', 'deliveryStatus', 'sentAt', 'logDetails'].includes(key)
   );
   return (
     <Modal isOpen={!!recipient} onClose={onClose} title="Recipient Details" size="max-w-md">
@@ -77,12 +98,13 @@ export default function CampaignDetailPage() {
 
   const [campaign, setCampaign] = useState(null);
   const [template, setTemplate] = useState(null);
+  const [liveLogs, setLiveLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [retrying, setRetrying] = useState(false);
   const [resettingId, setResettingId] = useState(null);
-  const [hideNameless, setHideNameless] = useState(true);
+  const [hideNameless, setHideNameless] = useState(false);
 
   const [downloading, setDownloading] = useState(false);
 
@@ -105,9 +127,17 @@ export default function CampaignDetailPage() {
   const fetchCampaign = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await getCampaignById(campaignId);
-      const campaignData = res.data || res;
+      
+      const [campRes, logsRes] = await Promise.all([
+        getCampaignById(campaignId),
+        getCampaignMessages(campaignId).catch(() => ({ data: [] }))
+      ]);
+      
+      const campaignData = campRes.data || campRes;
       setCampaign(campaignData);
+      
+      const logData = logsRes.data || logsRes || [];
+      setLiveLogs(Array.isArray(logData) ? logData : []);
 
       if (campaignData.templateId) {
         const tplRes = await getTemplateById(campaignData.templateId);
@@ -128,6 +158,9 @@ export default function CampaignDetailPage() {
     try {
       const data = await getCampaignMessages(campaignId);
       const messages = data.data || data;
+      
+      setLiveLogs(Array.isArray(messages) ? messages : []);
+
       const currentIds = new Set(messages.map(m => m._id || m.whatsappMessageId));
 
       if (baselineMessageIdsRef.current.size === 0) {
@@ -164,6 +197,36 @@ export default function CampaignDetailPage() {
     };
   }, [campaignId, fetchNewMessages]);
 
+  const logsMap = useMemo(() => {
+    const map = {};
+    liveLogs.forEach(log => {
+      const phone = normalizePhone(log.phone || log.recipient);
+      if (phone) {
+        if (!map[phone] || log.status === 'failed' || log.status === 'delivered' || log.status === 'read') {
+           map[phone] = log;
+        }
+      }
+    });
+    return map;
+  }, [liveLogs]);
+
+  const mergedRecipients = useMemo(() => {
+    const recipients = campaign?.recipients || [];
+    return recipients.map(r => {
+      const phone = getRecipientPhone(r, campaign?.mapping);
+      const log = logsMap[normalizePhone(phone)];
+      
+      return {
+        ...r,
+        recipientPhone: phone,
+        deliveryStatus: log ? log.status : (r.status || 'sent'),
+        sentAt: log ? log.timestamp : (r.timestamp || campaign.createdAt),
+        failureReason: log ? log.failureReason : (r.failureReason || ''),
+        logDetails: log ? (log.error || log.messageId) : ''
+      };
+    });
+  }, [campaign, logsMap]);
+
   const handleOpenMessages = (recipient) => {
     const phone = getRecipientPhone(recipient, campaign?.mapping);
     setMessageRecipient(recipient);
@@ -176,8 +239,8 @@ export default function CampaignDetailPage() {
   };
 
   const handleRetryAll = async () => {
-    const failedCount = campaign?.recipients?.filter(r => r.status === 'failed').length || 0;
-    if (failedCount === 0) { showToast('info', 'Nothing to retry', 'No failed recipients to retry.'); return; }
+    const failedCount = mergedRecipients.filter(r => r.deliveryStatus === 'failed').length;
+    if (failedCount === 0) { showToast('info', 'Nothing to retry', 'No failed recipients.'); return; }
     if (!window.confirm(`Retry sending to ${failedCount} failed recipient(s)?`)) return;
     setRetrying(true);
     try {
@@ -207,14 +270,13 @@ export default function CampaignDetailPage() {
     }
   };
 
-  // ─── Message body builder — case-insensitive placeholder resolution ──
+  // ─── Message body builder ────────────────────────────────────
   const buildMessageForRecipient = (recipientData, variantIdx = 0) => {
     let messageBody = '';
     if (template && template.variants && template.variants.length > 0) {
       const variant = template.variants[variantIdx] || template.variants[0];
       messageBody = variant.body || '';
     }
-
     if (recipientData) {
       const mapping = campaign?.mapping || {};
       messageBody = messageBody.replace(/\{\{(\d+)\}\}/g, (match, num) => {
@@ -226,7 +288,6 @@ export default function CampaignDetailPage() {
         return match;
       });
     }
-
     return messageBody;
   };
 
@@ -259,14 +320,13 @@ export default function CampaignDetailPage() {
       showToast('warning', 'No recipient selected', 'Please choose a recipient from the dropdown.');
       return;
     }
-    const recipient = campaign.recipients?.find(
+    const recipient = mergedRecipients.find(
       r => (r._id || getRecipientPhone(r, campaign?.mapping)) === selectedRecipientId
     );
     if (recipient) openWhatsAppForRecipient(getRecipientPhone(recipient, campaign?.mapping), recipient);
   };
 
-  // ─── Preview helpers ───────────────────────────────────────
-  const recipients = campaign?.recipients || [];
+  const recipients = mergedRecipients;
 
   const previewableVariantIndices = useMemo(() => {
     const all = template?.variants || [];
@@ -279,17 +339,14 @@ export default function CampaignDetailPage() {
 
   const previewVariantIdx = previewableVariantIndices[previewVariantPos] ?? 0;
   const previewRecipient = recipients[previewIndex] || null;
-  const previewVariantLabel =
-    template?.variants?.[previewVariantIdx]?.label || `V${previewVariantIdx + 1}`;
+  const previewVariantLabel = template?.variants?.[previewVariantIdx]?.label || `V${previewVariantIdx + 1}`;
 
   const openPreviewForRecipient = (recipient) => {
     const idx = recipients.indexOf(recipient);
     if (idx < 0) return;
     setPreviewIndex(idx);
     const active = campaign?.activeVariants || [];
-    const startPos = active.length > 0
-      ? Math.max(0, previewableVariantIndices.indexOf(active[0]))
-      : 0;
+    const startPos = active.length > 0 ? Math.max(0, previewableVariantIndices.indexOf(active[0])) : 0;
     setPreviewVariantPos(startPos >= 0 ? startPos : 0);
     setPreviewIncludeHeader(!!campaign?.includeHeaderImage);
     setShowPreviewModal(true);
@@ -315,12 +372,10 @@ export default function CampaignDetailPage() {
 
   const downloadAllQrCodes = async () => {
     const recipientsWithQr = (campaign?.recipients || []).filter(r => r.qrUrl);
-
     if (recipientsWithQr.length === 0) {
       showToast('info', 'No QR Codes', 'No recipients in this campaign have QR codes to download.');
       return;
     }
-
     if (!window.confirm(`Download ${recipientsWithQr.length} QR code image(s) as a ZIP file?`)) return;
 
     setDownloading(true);
@@ -333,10 +388,8 @@ export default function CampaignDetailPage() {
           const response = await fetch(r.qrUrl);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const blob = await response.blob();
-
           const rawName = getRecipientName(r, campaign?.mapping) || getRecipientPhone(r, campaign?.mapping) || `recipient_${index}`;
           const safeName = String(rawName).replace(/[^a-z0-9]/gi, '_').substring(0, 50);
-
           folder.file(`QR_${safeName}_${getRecipientPhone(r, campaign?.mapping)}.png`, blob);
         } catch (err) {
           console.error(`Failed to fetch QR for ${getRecipientPhone(r, campaign?.mapping)}:`, err);
@@ -351,7 +404,6 @@ export default function CampaignDetailPage() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(link.href);
-
       showToast('success', 'Download Started', 'Your ZIP file is downloading.');
     } catch (err) {
       showToast('error', 'Download Failed', 'Could not generate the ZIP file. ' + err.message);
@@ -393,14 +445,14 @@ export default function CampaignDetailPage() {
     return <div className="flex-1 flex items-center justify-center text-gray-500 font-medium">Campaign not found.</div>;
   }
 
-  const total = recipients.length;
-  const sent = recipients.filter(r => r.status === 'sent').length;
-  const failed = recipients.filter(r => r.status === 'failed').length;
-  const pending = recipients.filter(r => r.status === 'pending').length;
+  const total = mergedRecipients.length;
+  const sent = mergedRecipients.filter(r => r.deliveryStatus === 'sent' || r.deliveryStatus === 'delivered' || r.deliveryStatus === 'read').length;
+  const failed = mergedRecipients.filter(r => r.deliveryStatus === 'failed').length;
+  const pending = mergedRecipients.filter(r => r.deliveryStatus === 'pending').length;
   const checkedIn = recipients.filter(r => r.checkedIn).length;
   const deliveryRate = total > 0 ? Math.round((sent / total) * 100) : 0;
 
-  let filteredRecipients = recipients;
+  let filteredRecipients = mergedRecipients;
 
   if (hideNameless) {
     filteredRecipients = filteredRecipients.filter(r => {
@@ -409,7 +461,8 @@ export default function CampaignDetailPage() {
     });
   }
 
-  if (statusFilter !== 'all') filteredRecipients = filteredRecipients.filter(r => r.status === statusFilter);
+  if (statusFilter !== 'all') filteredRecipients = filteredRecipients.filter(r => r.deliveryStatus === statusFilter);
+  
   if (search) {
     const s = search.toLowerCase();
     filteredRecipients = filteredRecipients.filter(r => {
@@ -419,11 +472,13 @@ export default function CampaignDetailPage() {
     });
   }
 
-  const failedRecipients = recipients.filter(r => r.status === 'failed');
+  const failedRecipients = mergedRecipients.filter(r => r.deliveryStatus === 'failed');
 
   const statusBadge = (status) => {
     const colors = {
       sent: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      delivered: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      read: 'bg-emerald-50 text-emerald-600 border-emerald-200',
       failed: 'bg-red-50 text-red-600 border-red-200',
       pending: 'bg-gray-100 text-gray-700 border-gray-200',
     };
@@ -434,7 +489,7 @@ export default function CampaignDetailPage() {
     ? <span className="text-[11px] font-bold text-emerald-600"><i className="fas fa-check-circle mr-1"></i> Checked In</span>
     : <span className="text-[11px] font-medium text-gray-400"><i className="fas fa-circle mr-1 text-[8px]"></i> Not checked</span>;
 
-  const selectedManualRecipient = recipients.find(r =>
+  const selectedManualRecipient = mergedRecipients.find(r =>
     (r._id || getRecipientPhone(r, campaign?.mapping)) === selectedRecipientId
   );
 
@@ -488,7 +543,7 @@ export default function CampaignDetailPage() {
               className="flex-1 min-w-[200px] border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:border-black focus:ring-2 focus:ring-black/5 outline-none bg-white font-medium"
             >
               <option value="">-- Select Recipient --</option>
-              {recipients.map(r => (
+              {mergedRecipients.map(r => (
                 <option key={r._id || getRecipientPhone(r, campaign?.mapping)} value={r._id || getRecipientPhone(r, campaign?.mapping)}>
                   {getRecipientName(r, campaign?.mapping)} ({getRecipientPhone(r, campaign?.mapping)})
                 </option>
@@ -513,7 +568,7 @@ export default function CampaignDetailPage() {
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Status</span>
-                  <span className="mt-0.5 block">{statusBadge(selectedManualRecipient.status)}</span>
+                  <span className="mt-0.5 block">{statusBadge(selectedManualRecipient.deliveryStatus)}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Check‑In</span>
@@ -566,6 +621,8 @@ export default function CampaignDetailPage() {
             >
               <option value="all">All</option>
               <option value="sent">Sent</option>
+              <option value="delivered">Delivered</option>
+              <option value="read">Read</option>
               <option value="failed">Failed</option>
               <option value="pending">Pending</option>
             </select>
@@ -615,16 +672,25 @@ export default function CampaignDetailPage() {
                 <tr>
                   <td colSpan="7" className="px-5 py-12 text-center text-gray-400">
                     <i className="fas fa-inbox text-4xl mb-3 block text-gray-300"></i>
-                    <p className="font-medium">No recipients found.</p>
+                    <p className="font-medium">No recipients match your filters.</p>
                   </td>
                 </tr>
               ) : (
                 filteredRecipients.map((r, idx) => {
                   const hasNew = newMessagePhones.has(getRecipientPhone(r, campaign?.mapping));
+                  const isFailed = r.deliveryStatus === 'failed';
+                  
                   return (
                     <tr key={r._id || idx} className="hover:bg-gray-50/80 transition-colors group">
                       <td className="px-5 py-4 text-gray-400 text-xs font-medium">{idx + 1}</td>
-                      <td className="px-5 py-4 font-semibold text-gray-900">{getRecipientName(r, campaign?.mapping)}</td>
+                      <td className="px-5 py-4 font-semibold text-gray-900">
+                        {getRecipientName(r, campaign?.mapping)}
+                        {isFailed && r.failureReason && (
+                          <span className="block text-[10px] text-red-500 font-medium mt-0.5 truncate max-w-[200px]" title={r.failureReason}>
+                            {r.failureReason}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-5 py-4">
                         <button
                           onClick={() => setDetailRecipient(r)}
@@ -634,14 +700,16 @@ export default function CampaignDetailPage() {
                           {getRecipientPhone(r, campaign?.mapping)}
                         </button>
                       </td>
-                      <td className="px-5 py-4">{statusBadge(r.status)}</td>
+                      <td className="px-5 py-4">{statusBadge(r.deliveryStatus)}</td>
                       <td className="px-5 py-4">
                         {r.qrUrl ? (
                           <a href={r.qrUrl} target="_blank" rel="noopener noreferrer" className="inline-block w-10 h-10 border border-gray-200 rounded-lg overflow-hidden hover:opacity-80 transition-opacity">
                             <img src={r.qrUrl} alt="QR" className="w-full h-full object-cover" />
                           </a>
                         ) : (
-                          <span className="text-xs text-gray-400">—</span>
+                          <div className="w-10 h-10 border border-gray-100 border-dashed rounded-lg flex items-center justify-center text-gray-300" title="No QR generated">
+                            <i className="fas fa-qrcode text-lg"></i>
+                          </div>
                         )}
                       </td>
                       <td className="px-5 py-4">{checkInBadge(r.checkedIn)}</td>
@@ -696,33 +764,29 @@ export default function CampaignDetailPage() {
         </div>
 
         {/* Failed Recipients Box */}
-        {failedRecipients.length > 0 ? (
-          <div className="bg-white border border-red-200 rounded-2xl p-5 shadow-sm">
+        {failedRecipients.length > 0 && (
+          <div className="bg-white border border-red-200 rounded-2xl p-5 shadow-sm mt-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
               <h3 className="text-sm font-bold text-red-600 flex items-center gap-2">
                 <i className="fas fa-exclamation-circle"></i>
-                Failed Recipients ({failedRecipients.length})
+                Action Required: Failed Recipients ({failedRecipients.length})
               </h3>
               <Button variant="danger" onClick={handleRetryAll} disabled={retrying}>
                 {retrying ? <><i className="fas fa-circle-notch fa-spin mr-2"></i> Retrying...</> : 'Retry All Failed'}
               </Button>
             </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-2">
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
               {failedRecipients.map((r, idx) => (
-                <div key={idx} className="bg-red-50/50 rounded-xl border border-red-100 p-3.5 text-sm flex items-start justify-between gap-3">
+                <div key={idx} className="bg-red-50/50 rounded-xl border border-red-100 p-3 text-sm flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-gray-900">
                       {getRecipientName(r, campaign?.mapping)} <span className="text-gray-500 font-mono text-xs ml-1">({getRecipientPhone(r, campaign?.mapping)})</span>
                     </p>
-                    <p className="text-xs text-red-600 mt-1 font-medium"><strong className="font-bold">Reason:</strong> {r.failureReason || 'Unknown error'}</p>
+                    <p className="text-xs text-red-600 mt-0.5 font-medium">{r.failureReason || 'Unknown error'}</p>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        ) : (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center text-sm font-semibold text-emerald-700 shadow-sm">
-            <i className="fas fa-check-circle mr-1.5"></i> No failed recipients in this campaign.
           </div>
         )}
 
@@ -753,8 +817,7 @@ export default function CampaignDetailPage() {
           {template && previewRecipient ? (
             <div className="space-y-3">
               <div className="text-xs text-gray-500 -mt-1 bg-gray-50 p-3 rounded-xl border border-gray-100">
-                This is exactly what <span className="font-semibold text-gray-900">{getRecipientName(previewRecipient, campaign?.mapping)}</span> would receive.
-                Use the arrows to flip through recipients and variants.
+                This is exactly what <span className="font-semibold text-gray-900">{getRecipientName(previewRecipient, campaign?.mapping)}</span> received.
               </div>
 
               <PreviewPanel
@@ -762,7 +825,7 @@ export default function CampaignDetailPage() {
                   name: getRecipientName(previewRecipient, campaign?.mapping),
                   phone: getRecipientPhone(previewRecipient, campaign?.mapping),
                 }}
-                messageText={buildHtmlMessageForRecipient(previewRecipient, previewVariantIdx)}
+                messageText={buildHtmlMessageForRecipient(previewRecipient, 0)}
                 qrUrl={previewRecipient.qrUrl || ''}
                 showQR={template?.showQR !== false && !!previewRecipient.qrUrl}
                 currentIndex={previewIndex + 1}

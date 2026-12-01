@@ -1,10 +1,47 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useToast } from '../components/layout/Toast';
 import Modal from '../components/common/Modal';
 import api from '../services/api';
+import { getCampaignById } from '../services/campaignService';
 import Button from '../components/common/Button';
+
+// ─── Robust Name/Phone Helpers ──────────────────────────────────
+const normalizePhone = (p) => (p || '').replace(/\D/g, '');
+
+const getRecipientName = (r, recipientMap) => {
+  if (!r) return 'Attendee';
+  
+  const phone = r.phone || r['Phone Number'] || r.phoneNumber;
+  if (phone && recipientMap[normalizePhone(phone)]) {
+    return recipientMap[normalizePhone(phone)];
+  }
+
+  if (r.qrDataFields) {
+    if (Array.isArray(r.qrDataFields)) {
+      const nameField = r.qrDataFields.find(f => 
+        f.label && (f.label.toLowerCase().includes('name') || f.label.toLowerCase().includes('attendee'))
+      );
+      if (nameField && nameField.value) return nameField.value;
+    } else if (typeof r.qrDataFields === 'object') {
+      const nameKey = Object.keys(r.qrDataFields).find(k => 
+        k.toLowerCase().includes('name') || k.toLowerCase().includes('attendee')
+      );
+      if (nameKey && r.qrDataFields[nameKey]) return r.qrDataFields[nameKey];
+    }
+  }
+
+  const name = r.name || r['Attendee Names'] || r['Attendee Name'] || r['Full Name'] || r['Name'];
+  if (name) return name;
+
+  return phone || 'Attendee';
+};
+
+const getRecipientPhone = (r) => {
+  if (!r) return '';
+  return r.phone || r['Phone Number'] || r['phoneNumber'] || '';
+};
 
 export default function CheckInPage() {
   const { campaignId } = useParams();
@@ -26,12 +63,13 @@ export default function CheckInPage() {
   const [selectedHistoryScan, setSelectedHistoryScan] = useState(null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
+  const [recipientMap, setRecipientMap] = useState({});
+
   const inputRef = useRef(null);
   const autoSubmitTimer = useRef(null);
-  const scanLockRef = useRef(false);      // camera lock
-  const processingRef = useRef(false);    // synchronous lock for ALL submissions
+  const scanLockRef = useRef(false);      
+  const processingRef = useRef(false);    
 
-  // ─── Timer helpers ─────────────────────────────────────────
   const clearAutoSubmitTimer = () => {
     if (autoSubmitTimer.current) {
       clearTimeout(autoSubmitTimer.current);
@@ -39,7 +77,29 @@ export default function CheckInPage() {
     }
   };
 
-  // ─── Fetch scan history ────────────────────────────────────
+  useEffect(() => {
+    const fetchCampaignData = async () => {
+      try {
+        const res = await getCampaignById(campaignId);
+        const campaignData = res.data || res;
+        const map = {};
+        
+        (campaignData.recipients || []).forEach(r => {
+          const phone = getRecipientPhone(r);
+          const name = r['Attendee Names'] || r['Attendee Name'] || r['Full Name'] || r.name || r['Name'];
+          if (phone && name) {
+            map[normalizePhone(phone)] = name;
+          }
+        });
+        
+        setRecipientMap(map);
+      } catch (err) {
+        console.error('Failed to load campaign names:', err);
+      }
+    };
+    if (campaignId) fetchCampaignData();
+  }, [campaignId]);
+
   const fetchScanHistory = async () => {
     setHistoryLoading(true);
     try {
@@ -60,7 +120,6 @@ export default function CheckInPage() {
     fetchScanHistory();
   }, [campaignId]);
 
-  // ─── Mode switching ────────────────────────────────────────
   const switchToCamera = () => {
     clearAutoSubmitTimer();
     setInputMode('camera');
@@ -80,7 +139,6 @@ export default function CheckInPage() {
     }, 100);
   };
 
-  // ─── Auto‑process QR from URL parameter ───────────────────
   useEffect(() => {
     const qrParam = new URLSearchParams(location.search).get('qr');
     if (qrParam) {
@@ -89,10 +147,8 @@ export default function CheckInPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
-  // ─── Auto‑submit fallback for external scanners that don't send Enter ──
   useEffect(() => {
     clearAutoSubmitTimer();
-
     if (manualInput.length > 20) {
       autoSubmitTimer.current = setTimeout(() => {
         autoSubmitTimer.current = null;
@@ -101,20 +157,15 @@ export default function CheckInPage() {
         }
       }, 500);
     }
-
-    return () => {
-      clearAutoSubmitTimer();
-    };
+    return () => clearAutoSubmitTimer();
   }, [manualInput]);
 
-  // ─── Focus input when external mode is active ─────────────
   useEffect(() => {
     if (inputMode === 'external' && inputRef.current) {
       inputRef.current.focus();
     }
   }, [inputMode]);
 
-  // ─── Camera scan handler ──────────────────────────────────
   const handleScan = (detectedCodes) => {
     if (!detectedCodes || detectedCodes.length === 0) return;
     if (scanLockRef.current || processingRef.current) return;
@@ -131,11 +182,9 @@ export default function CheckInPage() {
     }
   };
 
-  // ─── Process check‑in — ONLY place that calls the API ─────
   const processCheckIn = async (qrData) => {
     if (processingRef.current) return;
     processingRef.current = true;
-
     clearAutoSubmitTimer();
 
     setLoading(true);
@@ -161,7 +210,6 @@ export default function CheckInPage() {
     }
   };
 
-  // ─── Manual submit (scanner Enter key) ────────────────────
   const handleManualSubmit = (e) => {
     e.preventDefault();
     if (!manualInput.trim()) return;
@@ -169,7 +217,6 @@ export default function CheckInPage() {
     processCheckIn(manualInput.trim());
   };
 
-  // ─── Reset ────────────────────────────────────────────────
   const resetScan = () => {
     setResult(null);
     setAttendee(null);
@@ -189,30 +236,40 @@ export default function CheckInPage() {
     }
   };
 
-  // ─── Camera toggle ────────────────────────────────────────
   const toggleCamera = () => {
     setFacingMode(prev => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  // ─── Attendee field builder (excludes phone & name) ───────
   const getAttendeeFields = (att) => {
     if (!att) return [];
     const fields = [];
     const excludedKeys = [
       '_id', '__v', 'checkedIn', 'checkedInAt', 'status', 'qrUrl', 'qrDataFields',
-      'phone', 'name',
+      'phone', 'name', 'Attendee Names', 'Attendee Name', 'Full Name', 'Phone Number'
     ];
 
-    if (att.qrDataFields && att.qrDataFields.length > 0) {
-      att.qrDataFields.forEach(field => {
-        fields.push({ label: field.label, value: field.value });
-      });
+    if (att.qrDataFields) {
+      if (Array.isArray(att.qrDataFields)) {
+        att.qrDataFields.forEach(field => {
+          // 👈 Only add fields that have a value and are NOT name fields
+          if (!field.label.toLowerCase().includes('name') && field.value && field.value !== '—') {
+            fields.push({ label: field.label, value: field.value });
+          }
+        });
+      } else if (typeof att.qrDataFields === 'object') {
+        Object.entries(att.qrDataFields).forEach(([key, value]) => {
+          if (!key.toLowerCase().includes('name') && value && value !== '—') {
+            fields.push({ label: key, value });
+          }
+        });
+      }
     }
 
     Object.entries(att).forEach(([key, value]) => {
       if (excludedKeys.includes(key)) return;
       if (fields.some(f => f.label === key)) return;
-      if (typeof value === 'object' || value === undefined || value === null) return;
+      // 👈 Skip empty values
+      if (typeof value === 'object' || value === undefined || value === null || value === '') return; 
       fields.push({ label: key, value: String(value) });
     });
 
@@ -220,17 +277,6 @@ export default function CheckInPage() {
   };
 
   const attendeeFields = getAttendeeFields(attendee);
-
-  // ─── History helpers ──────────────────────────────────────
-  const getHistoryPrimaryText = (scan) => {
-    if (scan.qrDataFields && scan.qrDataFields.length > 0) {
-      const nameField =
-        scan.qrDataFields.find(f => f.label.toLowerCase().includes('name')) ||
-        scan.qrDataFields[0];
-      return nameField.value || 'Attendee';
-    }
-    return 'Attendee';
-  };
 
   const openHistoryDetails = (scan) => {
     setSelectedHistoryScan(scan);
@@ -242,7 +288,6 @@ export default function CheckInPage() {
       ? 'bg-[#111111] text-white border-transparent'
       : 'bg-red-50 text-red-600 border-red-200';
 
-  // ─── Render ───────────────────────────────────────────────
   return (
     <div className="flex-1 overflow-y-auto p-5 bg-gray-50/50">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -317,26 +362,18 @@ export default function CheckInPage() {
                     scanDelay={500}
                     paused={!scanning}
                     styles={{
-                      container: {
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: '100%',
-                      },
-                      video: {
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                      },
+                      container: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+                      video: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' },
                     }}
                   />
                   {/* Laser Overlay */}
                   <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-10">
-                    <div className="w-3/4 h-3/4 border-2 border-white/50 rounded-xl"></div>
+                    <div className="w-3/4 h-3/4 border-2 border-white/50 rounded-xl relative">
+                       <div className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-4 border-l-4 border-red-500 rounded-tl-lg"></div>
+                       <div className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-4 border-r-4 border-red-500 rounded-tr-lg"></div>
+                       <div className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-4 border-l-4 border-red-500 rounded-bl-lg"></div>
+                       <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-4 border-r-4 border-red-500 rounded-br-lg"></div>
+                    </div>
                     <div className="absolute w-full h-0.5 bg-red-500/80 shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-[scan_2s_ease-in-out_infinite]" />
                   </div>
                 </>
@@ -446,14 +483,19 @@ export default function CheckInPage() {
                       {result.message}
                     </p>
 
-                    {result.success && attendee && attendeeFields.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-gray-100 max-h-40 overflow-y-auto">
-                        {attendeeFields.map((field, idx) => (
-                          <div key={idx} className="flex justify-between gap-4 py-1 text-xs">
-                            <span className="text-gray-500 capitalize">{field.label}</span>
-                            <span className="font-semibold text-gray-900 text-right">{field.value || '—'}</span>
+                    {result.success && attendee && (
+                      <div className="mt-3 pt-3 border-t border-gray-100">
+                        <p className="text-sm font-bold text-gray-900 mb-1">{getRecipientName(attendee, recipientMap)}</p>
+                        {attendeeFields.length > 0 && (
+                          <div className="max-h-40 overflow-y-auto">
+                            {attendeeFields.map((field, idx) => (
+                              <div key={idx} className="flex justify-between gap-4 py-1 text-xs">
+                                <span className="text-gray-500 capitalize">{field.label}</span>
+                                <span className="font-semibold text-gray-900 text-right">{field.value || '—'}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
                     )}
                   </div>
@@ -487,30 +529,34 @@ export default function CheckInPage() {
                 ) : scanHistory.length === 0 ? (
                   <p className="text-center text-xs text-gray-400 py-6 font-medium">No scans yet.</p>
                 ) : (
-                  scanHistory.map((scan, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => openHistoryDetails(scan)}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 hover:bg-gray-100 transition-colors cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${scan.status === 'success' ? 'bg-white border border-gray-200 text-gray-900' : 'bg-red-100 text-red-600'}`}>
-                          {getHistoryPrimaryText(scan).charAt(0)}
+                  scanHistory.map((scan, idx) => {
+                    const displayName = getRecipientName(scan, recipientMap);
+                    const initial = displayName.charAt(0).toUpperCase();
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => openHistoryDetails(scan)}
+                        className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 hover:bg-gray-100 transition-colors cursor-pointer group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${scan.status === 'success' ? 'bg-white border border-gray-200 text-gray-900' : 'bg-red-100 text-red-600'}`}>
+                            {initial}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-gray-900 truncate">
+                              {displayName}
+                            </p>
+                            <p className="text-[10px] text-gray-500 font-medium mt-0.5">
+                              {new Date(scan.timestamp).toLocaleTimeString()}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-gray-900 truncate">
-                            {getHistoryPrimaryText(scan)}
-                          </p>
-                          <p className="text-[10px] text-gray-500 font-medium mt-0.5">
-                            {new Date(scan.timestamp).toLocaleTimeString()}
-                          </p>
-                        </div>
+                        <span className={`text-[9px] font-bold px-2 py-1 rounded-md shrink-0 border ${statusBadge(scan.status)}`}>
+                          {scan.status === 'success' ? 'SUCCESS' : 'FAILED'}
+                        </span>
                       </div>
-                      <span className={`text-[9px] font-bold px-2 py-1 rounded-md shrink-0 border ${statusBadge(scan.status)}`}>
-                        {scan.status === 'success' ? 'SUCCESS' : 'FAILED'}
-                      </span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -535,6 +581,10 @@ export default function CheckInPage() {
               </span>
             </div>
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Name</span>
+              <span className="text-gray-900 font-medium">{getRecipientName(selectedHistoryScan, recipientMap)}</span>
+            </div>
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Time</span>
               <span className="text-gray-900 font-medium">{new Date(selectedHistoryScan.timestamp).toLocaleString()}</span>
             </div>
@@ -547,18 +597,33 @@ export default function CheckInPage() {
 
             <div className="pt-2">
               <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-3">Attendee Details</p>
-              {selectedHistoryScan.qrDataFields && selectedHistoryScan.qrDataFields.length > 0 ? (
-                <div className="bg-gray-50 rounded-xl border border-gray-100 p-3 space-y-2">
-                  {selectedHistoryScan.qrDataFields.map((field, idx) => (
-                    <div key={idx} className="flex justify-between gap-4 text-xs">
-                      <span className="text-gray-500 capitalize">{field.label}</span>
-                      <span className="font-semibold text-gray-900 text-right">{field.value || '—'}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 italic text-xs">No additional details available.</p>
-              )}
+              
+              {/* 👈 Smart filtering to hide empty/duplicate name fields in the modal */}
+              {(() => {
+                const fields = selectedHistoryScan.qrDataFields || {};
+                const entries = Array.isArray(fields) 
+                  ? fields.map(f => [f.label, f.value])
+                  : Object.entries(fields);
+                  
+                const validEntries = entries.filter(([key, value]) => 
+                  value && value !== '—' && value !== 'null' && !key.toLowerCase().includes('name')
+                );
+
+                if (validEntries.length === 0) {
+                  return <p className="text-gray-500 italic text-xs">No additional details available.</p>;
+                }
+
+                return (
+                  <div className="bg-gray-50 rounded-xl border border-gray-100 p-3 space-y-2">
+                    {validEntries.map(([key, value], idx) => (
+                      <div key={idx} className="flex justify-between gap-4 text-xs">
+                        <span className="text-gray-500 capitalize">{key}</span>
+                        <span className="font-semibold text-gray-900 text-right">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </div>
           
