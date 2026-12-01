@@ -71,24 +71,24 @@ export default function VariantEditor({
   };
 
   return (
-    <div className="space-y-4">
-      {/* ─── Header: show both template names ─── */}
-      <div className="border-b border-gray-200 pb-3 mb-2">
-        <h2 className="text-lg font-bold text-gray-800">{templateName}</h2>
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="border-b border-gray-100 pb-4 mb-2">
+        <h2 className="text-lg font-bold text-gray-900">{templateName}</h2>
         {whatsappTemplateName && (
-          <p className="text-xs text-gray-500 mt-0.5">
-            WhatsApp template: <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">{whatsappTemplateName}</span>
+          <p className="text-xs text-gray-500 mt-1">
+            WhatsApp template: <span className="font-mono bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded text-gray-700">{whatsappTemplateName}</span>
           </p>
         )}
       </div>
 
       {/* Placeholder guidelines */}
-      <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs text-orange-700 shadow-sm">
-        <p className="font-semibold">📌 Placeholder guidelines</p>
-        <ul className="list-disc list-inside mt-1 space-y-0.5 text-orange-600">
+      <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs text-gray-700 shadow-sm">
+        <p className="font-bold flex items-center gap-1.5"><i className="fas fa-info-circle text-gray-400"></i> Placeholder guidelines</p>
+        <ul className="list-disc list-inside mt-1.5 space-y-1 text-gray-600 font-medium">
           <li>
-            Use <code className="bg-orange-100 px-1 rounded">{'{{1}}'}</code>,{' '}
-            <code className="bg-orange-100 px-1 rounded">{'{{2}}'}</code>, … for dynamic content.
+            Use <code className="bg-white border border-gray-200 px-1 rounded text-gray-900">{'{{1}}'}</code>,{' '}
+            <code className="bg-white border border-gray-200 px-1 rounded text-gray-900">{'{{2}}'}</code>, … for dynamic content.
           </li>
           <li>The number of placeholders must match your Meta WhatsApp template.</li>
           <li>In the Campaign Builder, you will map columns to these numbers.</li>
@@ -96,46 +96,46 @@ export default function VariantEditor({
       </div>
 
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-gray-700">📝 Message Variants</h3>
+        <h3 className="text-sm font-bold text-gray-900">📝 Message Variants</h3>
         <button
           onClick={addVariant}
           disabled={variants.length >= 5}
-          className="text-orange-600 text-xs font-medium hover:underline disabled:opacity-40"
+          className="text-gray-900 text-xs font-bold hover:underline disabled:opacity-40"
         >
           + Add Variant
         </button>
       </div>
-      <p className="text-[10px] text-gray-400">
+      <p className="text-[10px] text-gray-400 font-medium">
         Each recipient randomly receives one active variant.
       </p>
 
       {variants.map((v, idx) => (
-        <div key={idx} className="bg-white rounded-lg border p-3 space-y-3 shadow-sm hover:shadow-md transition-shadow">
+        <div key={idx} className="bg-white rounded-xl border border-gray-200 p-4 space-y-4 shadow-sm hover:border-gray-300 transition-colors">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <button
                 onClick={() => toggleActive(idx)}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-all ${
+                className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-all ${
                   v.active
-                    ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white border-orange-500 shadow-sm'
-                    : 'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200'
+                    ? 'bg-[#111111] text-white border-[#111111] shadow-sm'
+                    : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
                 }`}
               >
                 {v.active ? '●' : '○'} {v.label || `Variant ${idx + 1}`}
               </button>
-              <span className="text-[9px] text-gray-400">Variant {idx + 1}</span>
+              <span className="text-[10px] text-gray-400 font-medium">Variant {idx + 1}</span>
             </div>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => navigate(`/templates/${templateId}/variants/${idx}`)}
-                className="text-gray-400 hover:text-orange-600 p-1 rounded-full hover:bg-gray-100 transition-colors"
+                className="text-gray-400 hover:text-gray-900 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
                 title="Edit in full editor"
               >
                 <i className="fas fa-pencil-alt text-xs"></i>
               </button>
               <button
                 onClick={() => removeVariant(idx)}
-                className="text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-gray-100 transition-colors"
+                className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
                 title="Delete this variant"
               >
                 <i className="fas fa-times text-xs"></i>
@@ -143,23 +143,22 @@ export default function VariantEditor({
             </div>
           </div>
 
-          {/* Variant label */}
           <div>
-            <label className="text-[10px] text-gray-500 font-semibold mb-1 block">Label</label>
+            <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wide mb-1 block">Label</label>
             <input
               type="text"
               value={v.label}
               onChange={(e) => handleLabelChange(idx, e.target.value)}
               placeholder="Label"
-              className="w-full border border-gray-200 rounded px-3 py-1.5 text-xs focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 outline-none transition-shadow"
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-black/5 focus:border-black outline-none transition-all"
             />
           </div>
 
-          {/* Message body container */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[10px] text-gray-500 font-semibold">Message Body</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[10px] text-gray-500 font-bold uppercase tracking-wide">Message Body</label>
             </div>
+            {/* This renders the textarea component */}
             <VariantBodyEditor 
               value={v.body} 
               onChange={(value) => handleBodyChange(idx, value)} 
@@ -169,17 +168,16 @@ export default function VariantEditor({
         </div>
       ))}
 
-      {/* Action Footer Buttons */}
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
         <button 
           onClick={onCancel} 
-          className="text-gray-600 border border-gray-200 px-4 py-2 rounded-lg text-xs hover:bg-gray-50 transition-colors"
+          className="text-gray-600 border border-gray-200 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors"
         >
           Cancel
         </button>
         <button 
           onClick={handleSave} 
-          className="bg-gradient-to-r from-orange-500 to-orange-600 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:from-orange-600 hover:to-orange-700 shadow-md shadow-orange-200 transition-all"
+          className="bg-[#111111] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-black shadow-sm transition-all"
         >
           Save Changes
         </button>
