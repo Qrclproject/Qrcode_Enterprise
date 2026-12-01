@@ -10,14 +10,13 @@ const normalizePhone = (p) => (p || '').replace(/\D/g, '');
 
 const getRecipientName = (r) => {
   if (!r) return 'Unknown';
-  // Added 'Attendee Names' to match your CSV column
   return (
     r.name ||
-    r['Attendee Names'] || // 👈 Added this
+    r['Attendee Names'] ||
     r['Attendee Name'] ||
     r['Name'] ||
     r['attendeeName'] ||
-    r.phone || // Fallback to phone if no name column exists
+    r.phone ||
     '—'
   );
 };
@@ -28,7 +27,7 @@ const getRecipientPhone = (r) => {
 };
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
- 
+
 export default function MessageLogsPage() {
   const { campaignId } = useParams();
   const navigate = useNavigate();
@@ -77,6 +76,9 @@ export default function MessageLogsPage() {
       const filters = {};
       if (directionFilter !== 'all') filters.direction = directionFilter;
       if (statusFilter !== 'all') filters.status = statusFilter;
+      
+      // 👈 Add a cache-busting timestamp to force fresh data
+      filters._t = Date.now(); 
 
       const res = await getCampaignMessages(campaignId, filters);
       setLogs(res.data || res);
@@ -224,11 +226,18 @@ export default function MessageLogsPage() {
               <p className="text-sm text-gray-500 mt-0.5">Detailed delivery status for every recipient.</p>
             </div>
           </div>
+          
+          {/* 👈 Updated Refresh Button with Loading State */}
           <button
             onClick={fetchLogs}
-            className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-all shadow-sm flex items-center gap-2"
+            disabled={loading}
+            className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
           >
-            <i className="fas fa-sync-alt"></i> Refresh
+            {loading ? (
+              <><i className="fas fa-circle-notch fa-spin text-gray-400"></i> Refreshing...</>
+            ) : (
+              <><i className="fas fa-sync-alt"></i> Refresh</>
+            )}
           </button>
         </div>
 
